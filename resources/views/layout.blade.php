@@ -86,6 +86,7 @@
         <a class="brand" href="{{ route('hifz.ui.index') }}">حفظ <span>Hifz backups</span></a>
         <nav>
             <a href="{{ route('hifz.ui.index') }}" class="{{ request()->routeIs('hifz.ui.index') ? 'on' : '' }}">Backups</a>
+            <a href="{{ route('hifz.ui.health') }}" class="{{ request()->routeIs('hifz.ui.health*') ? 'on' : '' }}">Health</a>
             <a href="{{ route('hifz.ui.protected') }}" class="{{ request()->routeIs('hifz.ui.protected*') ? 'on' : '' }}">Protected copies</a>
             <a href="{{ route('hifz.ui.settings') }}" class="{{ request()->routeIs('hifz.ui.settings*') ? 'on' : '' }}">Settings</a>
         </nav>

@@ -22,6 +22,7 @@ Off by default.
   Rollback and delete both need the copy name typed exactly. Nothing is ever
   deleted automatically, and a rollback restores from a throwaway copy, so the
   protected one is never changed.
+- `GET {prefix}/health` runs the monitoring and setup checks; `POST {prefix}/health/destinations` writes, reads back and deletes a probe file on every enabled destination and shows one row each.
 - `GET {prefix}/settings/{tab}` — eight tabs: General, Database, Files,
   Destinations, Retention (with the schedule and the stale-after threshold),
   Notifications, Restore, Advanced. Every option in `config/hifz.php` is

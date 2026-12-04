@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 - 2026-12-04
+
+- New Health page in the admin UI: the monitoring and setup checks (what `hifz:doctor` runs) on every visit, plus a button that writes a probe file to every enabled destination, reads it back and deletes it, with a clear ok or FAILED row for each. `hifz:destinations` now shares the same code.
+
 ## 0.3.0 - 2026-12-04
 
 - Every option in `config/hifz.php` can now be seen and changed in the admin UI, apart from secrets (FTP login, encryption key, webhook URLs, named disks) and values fixed at boot (routes, middleware, table names), which stay in config and show read only. New Restore tab (including `drop_unknown_tables`) and an Advanced tab for rarely needed options (queue, lock, binaries, timeouts, temp path). Destinations are editable. Defaults are unchanged.

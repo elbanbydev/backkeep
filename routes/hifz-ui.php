@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Hifz\Http\Controllers\Ui\BackupController;
+use Hifz\Http\Controllers\Ui\HealthController;
 use Hifz\Http\Controllers\Ui\ProtectedController;
 use Hifz\Http\Controllers\Ui\SettingsController;
 use Illuminate\Support\Facades\Route;
@@ -13,6 +14,9 @@ Route::get('backups/{backup}', [BackupController::class, 'show'])->whereNumber('
 Route::delete('backups/{backup}', [BackupController::class, 'destroy'])->whereNumber('backup')->name('hifz.ui.destroy');
 Route::post('backups/{backup}/restore', [BackupController::class, 'restore'])->whereNumber('backup')->name('hifz.ui.restore');
 Route::get('backups/{backup}/download', [BackupController::class, 'download'])->whereNumber('backup')->name('hifz.ui.download');
+
+Route::get('health', [HealthController::class, 'show'])->name('hifz.ui.health');
+Route::post('health/destinations', [HealthController::class, 'probe'])->name('hifz.ui.health.probe');
 
 Route::get('protected', [ProtectedController::class, 'index'])->name('hifz.ui.protected');
 Route::post('protected/{copy}/rollback', [ProtectedController::class, 'rollback'])->where('copy', '[A-Za-z0-9._-]+')->name('hifz.ui.protected.rollback');

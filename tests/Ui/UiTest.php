@@ -259,3 +259,36 @@ it('saves from a real browser form, where PHP turns dots in field names into und
     expect((bool) config('hifz.restore.drop_unknown_tables'))->toBeTrue()
         ->and(config('hifz.restore.safety_retries'))->toBe(5);
 });
+
+it('shows the health and setup checks', function (): void {
+    $this->get('/hifz/health')
+        ->assertOk()
+        ->assertSee('Monitoring')
+        ->assertSee('Last successful backup')
+        ->assertSee('Test every destination');
+});
+
+it('tests every destination from the UI and leaves nothing behind', function (): void {
+    $dir = (string) config('hifz.destinations.local.path');
+
+    $this->post('/hifz/health/destinations')->assertRedirect('/hifz/health');
+
+    $this->get('/hifz/health')->assertOk();
+
+    $response = $this->followingRedirects()->post('/hifz/health/destinations');
+    $response->assertSee('local')->assertSee('ok');
+
+    expect(glob($dir.'/hifz-probe-*') ?: [])->toBe([]);
+});
+
+it('reports a destination that cannot be written to', function (): void {
+    config()->set('hifz.destinations.local.path', '/proc/hifz-cannot-write-here');
+
+    $this->followingRedirects()->post('/hifz/health/destinations')->assertSee('FAILED');
+});
+
+it('says so when no destination is enabled', function (): void {
+    config()->set('hifz.destinations.local.enabled', false);
+
+    $this->post('/hifz/health/destinations')->assertSessionHas('hifz_error');
+});

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Hifz\Console;
 
-use Hifz\Destinations\DestinationResolver;
+use Hifz\Destinations\DestinationProbe;
+use Hifz\Exceptions\HifzException;
 use Illuminate\Console\Command;
 
 /**
@@ -20,50 +21,23 @@ final class DestinationsCommand extends Command
 
     protected $description = 'Check every configured destination can store and remove a file.';
 
-    public function handle(DestinationResolver $destinations): int
+    public function handle(DestinationProbe $probe): int
     {
-        $all = $destinations->all();
-
-        if ($all === []) {
-            $this->error('No destination is enabled.');
+        try {
+            $results = $probe->run((bool) $this->option('keep'));
+        } catch (HifzException $exception) {
+            $this->error($exception->getMessage());
 
             return self::FAILURE;
         }
 
-        $rows = [];
         $failed = false;
-        $probe = tempnam(sys_get_temp_dir(), 'hifz-probe-');
+        $rows = [];
 
-        if ($probe === false) {
-            $this->error('Could not create a probe file.');
-
-            return self::FAILURE;
+        foreach ($results as $result) {
+            $failed = $failed || ! $result['ok'];
+            $rows[] = [$result['destination'], $result['ok'] ? 'ok' : 'FAIL', $result['detail'], $result['bytes'] === null ? '-' : (string) $result['bytes']];
         }
-
-        file_put_contents($probe, 'hifz destination probe');
-        $name = 'hifz-probe-'.bin2hex(random_bytes(4)).'.txt';
-
-        foreach ($all as $key => $destination) {
-            try {
-                $location = $destination->put($probe, $name);
-                $size = $destination->size($name);
-                $exists = $destination->exists($name);
-
-                if (! (bool) $this->option('keep')) {
-                    $destination->delete($name);
-                }
-
-                $ok = $exists && $size !== null && $size > 0;
-                $failed = $failed || ! $ok;
-
-                $rows[] = [$key, $ok ? 'ok' : 'FAIL', $location, $size === null ? '-' : (string) $size];
-            } catch (\Throwable $exception) {
-                $failed = true;
-                $rows[] = [$key, 'FAIL', $exception->getMessage(), '-'];
-            }
-        }
-
-        @unlink($probe);
 
         $this->table(['Destination', 'Result', 'Location / error', 'Bytes'], $rows);
 
