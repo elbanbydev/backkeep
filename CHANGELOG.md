@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-04
+
+- Safe restore: before any restore, a full protected copy of the live state
+  (files and database) is taken into `hifz.restore.safety_path`, outside every
+  destination, so retention, `hifz:clean` and restore never touch it. If the
+  copy cannot be taken, the restore does not start. A restore runs behind the
+  maintenance lock and leaves a marker if the process dies. `hifz:recover
+  --restore-safety --force` restores from a throwaway working copy, retries
+  from a fresh copy, and brings the site back up. `hifz:protected` lists and
+  deletes copies; nothing deletes one automatically.
+- The web UI has a Protected copies page: keep, roll back or delete, each
+  behind a typed confirmation. The UI middleware now defaults to
+  `['web', 'auth']`.
+- A database restore no longer wipes Hifz's own backup list, and no longer
+  brings back a held lock when the cache store is the database.
+- Laravel 13 support.
 
 - Optional web UI, off by default: a backup list with counters and filters,
   a detail page with the operation log, restore behind a typed confirmation,
