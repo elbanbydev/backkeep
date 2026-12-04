@@ -22,7 +22,7 @@ Most backup tools stop at "the file was written". The interesting part is what c
 ## Requirements
 
 - PHP 8.2 or newer
-- Laravel 11, 12 or 13
+- Laravel 12 or 13
 - `ext-zip` for file backups
 - `ext-pdo` and the driver for your database
 - PostgreSQL only: the `pg_dump` and `psql` binaries (same major version as the server or newer)

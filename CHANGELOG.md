@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.2 - 2026-12-04
+
+- **Laravel 11 is no longer supported.** It is past its security support and
+  every one of its releases carries advisories that Composer refuses to
+  install without an override. Hifz now requires Laravel 12 or 13, and the CI
+  matrix no longer spends a job proving compatibility with a framework nobody
+  should be running.
+
 ## 0.4.1 - 2026-12-04
 
 Hardening round: every item below was found by testing against real servers
@@ -46,7 +54,7 @@ and then fixed, not by reading the code.
   against a guest, signed download links that are tampered with, expired or
   unsigned, settings that try to smuggle a secret or a boot setting), the
   splitter is fuzzed against 300 random inputs and every chunk size, and CI runs
-  the suite on Laravel 11, 12 and 13 as well as PHP 8.2 to 8.5.
+  the suite on Laravel 12 and 13 as well as PHP 8.2 to 8.5.
 
 ## 0.4.0 - 2026-12-04
 
