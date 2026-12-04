@@ -265,7 +265,13 @@ return [
     'monitoring' => [
         'stale_after_hours' => (int) env('HIFZ_STALE_AFTER_HOURS', 48),
         'minimum_free_megabytes' => (int) env('HIFZ_MIN_FREE_MB', 512),
-        'webhooks' => [],
+        // One webhook from the environment (slack, discord or telegram). For several, list them here:
+        // [['driver' => 'slack', 'url' => '...'], ['driver' => 'telegram', 'url' => '...', 'chat_id' => '...']]
+        'webhooks' => env('HIFZ_WEBHOOK_URL') ? [[
+            'driver' => env('HIFZ_WEBHOOK_DRIVER', 'slack'),
+            'url' => env('HIFZ_WEBHOOK_URL'),
+            'chat_id' => env('HIFZ_WEBHOOK_CHAT_ID'),
+        ]] : [],
     ],
 
     /*

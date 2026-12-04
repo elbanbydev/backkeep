@@ -7,6 +7,7 @@ namespace Hifz\Notifications;
 use Hifz\Models\Backup;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Sends backup events to Slack, Discord, Telegram or any URL that accepts a
@@ -21,12 +22,18 @@ final class WebhookNotifier
 
     public function completed(Backup $backup): void
     {
-        $this->send(sprintf(
+        $text = sprintf(
             'Hifz: backup %s completed (%s, stored on %s)',
             $backup->name,
             $backup->humanSize(),
             (string) $backup->destination,
-        ));
+        );
+
+        if ($backup->error !== null && $backup->error !== '') {
+            $text .= ' WARNING: '.$backup->error;
+        }
+
+        $this->send($text);
     }
 
     public function failed(Backup $backup): void
@@ -38,12 +45,17 @@ final class WebhookNotifier
         ));
     }
 
-    public function send(string $text): void
+    /**
+     * @return list<array{driver:string, ok:bool, detail:string}> what each configured webhook answered
+     */
+    public function send(string $text): array
     {
+        $results = [];
+
         $webhooks = $this->config->get('hifz.monitoring.webhooks', []);
 
         if (! is_array($webhooks)) {
-            return;
+            return [];
         }
 
         foreach ($webhooks as $webhook) {
@@ -57,17 +69,34 @@ final class WebhookNotifier
                 continue;
             }
 
-            $payload = match ((string) ($webhook['driver'] ?? 'slack')) {
-                'telegram' => ['chat_id' => (string) ($webhook['chat_id'] ?? ''), 'text' => $text],
-                'discord' => ['content' => $text],
+            $driver = (string) ($webhook['driver'] ?? 'slack');
+
+            // Discord rejects a message over 2000 characters and Telegram over 4096,
+            // and a long error message is exactly what a failed backup sends.
+            $payload = match ($driver) {
+                'telegram' => ['chat_id' => (string) ($webhook['chat_id'] ?? ''), 'text' => mb_substr($text, 0, 4000)],
+                'discord' => ['content' => mb_substr($text, 0, 1900)],
                 default => ['text' => $text],
             };
 
             try {
-                Http::timeout(10)->post(trim($url), $payload);
-            } catch (\Throwable) {
-                // A webhook that fails is not a backup that fails.
+                $response = Http::timeout(10)->post(trim($url), $payload);
+
+                if ($response->failed()) {
+                    Log::warning(sprintf('Hifz: the %s webhook answered HTTP %d, so the message was not delivered.', $driver, $response->status()));
+                }
+
+                $results[] = ['driver' => $driver, 'ok' => $response->successful(), 'detail' => 'HTTP '.$response->status()];
+            } catch (\Throwable $exception) {
+                // The URL is the secret (a Slack token sits in it), so it never reaches a log or a console.
+                $reason = str_replace(trim($url), '[webhook url]', $exception->getMessage());
+
+                // A webhook that fails is not a backup that fails, but it should not fail silently either.
+                Log::warning(sprintf('Hifz: the %s webhook could not be reached: %s', $driver, $reason));
+                $results[] = ['driver' => $driver, 'ok' => false, 'detail' => $reason];
             }
         }
+
+        return $results;
     }
 }
