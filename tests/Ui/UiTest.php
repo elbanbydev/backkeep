@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Hifz\Enums\BackupStatus;
 use Hifz\Facades\Hifz;
 use Hifz\Models\Backup;
+use Hifz\Support\ProtectedCopy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -115,4 +116,53 @@ it('shows the six settings tabs and the destination summary', function (): void 
         ->assertOk()
         ->assertSee('hifz:destinations')
         ->assertSee('hifz:doctor');
+});
+
+it('sends the admin to the protected copy after a restore and deletes it only on a typed command', function (): void {
+    Schema::create('notes', function ($table): void {
+        $table->id();
+        $table->string('body');
+    });
+
+    DB::table('notes')->insert(['body' => 'kept']);
+    $backup = Hifz::run('database');
+    DB::table('notes')->insert(['body' => 'added after the backup']);
+
+    $response = $this->post('/hifz/backups/'.$backup->getKey().'/restore', [
+        'type' => 'database',
+        'confirm' => $backup->name,
+    ]);
+
+    $response->assertSessionHas('hifz_status');
+    $location = (string) $response->headers->get('Location');
+    expect($location)->toContain('/hifz/protected?copy=');
+
+    DB::purge('testing');
+
+    $copies = app(ProtectedCopy::class)->all();
+    expect($copies)->toHaveCount(1);
+    $name = $copies[0]['name'];
+
+    $this->get('/hifz/protected?copy='.$name)
+        ->assertOk()
+        ->assertSee($name)
+        ->assertSee('Keep: do nothing')
+        ->assertSee('Roll back to this copy');
+
+    // Nothing deletes it unless the exact name is typed.
+    $this->delete('/hifz/protected/'.$name, ['confirm' => 'nope'])->assertSessionHas('hifz_error');
+    expect(app(ProtectedCopy::class)->find($name))->not->toBeNull();
+
+    // Rolling back from the kept copy restores the state that was live before the restore.
+    $this->post('/hifz/protected/'.$name.'/rollback', ['confirm' => $name])->assertSessionHas('hifz_status');
+    DB::purge('testing');
+    expect(DB::table('notes')->count())->toBe(2)
+        ->and(app(ProtectedCopy::class)->find($name))->not->toBeNull();
+
+    $this->delete('/hifz/protected/'.$name, ['confirm' => $name])->assertSessionHas('hifz_status');
+    expect(app(ProtectedCopy::class)->find($name))->toBeNull();
+});
+
+it('shows an empty protected page when nothing was restored', function (): void {
+    $this->get('/hifz/protected')->assertOk()->assertSee('No protected copies');
 });

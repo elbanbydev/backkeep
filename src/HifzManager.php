@@ -225,6 +225,44 @@ final class HifzManager
     }
 
     /**
+     * Put the state back from a protected copy. Every attempt restores from a
+     * fresh throwaway copy and the protected archive itself is only read; if
+     * the attempts run out, the original is exactly as it was.
+     *
+     * @param  (callable(int, string): void)|null  $onFailure  Called with the attempt number and the error.
+     * @return array{result: RestoreResult, attempts: int}
+     */
+    public function rollbackToProtected(string $name, RestoreType|string $type = RestoreType::Full, ?callable $onFailure = null): array
+    {
+        $attempts = max(1, (int) config('hifz.restore.safety_retries', 3));
+        $lastMessage = 'unknown error';
+
+        for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+            $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-recovery-'.bin2hex(random_bytes(6));
+
+            try {
+                $copy = $this->protected->workingCopy($name, $workDirectory);
+
+                return ['result' => $this->restoreFromArtifact($copy, $type), 'attempts' => $attempt];
+            } catch (\Throwable $exception) {
+                $lastMessage = $exception->getMessage();
+
+                if ($onFailure !== null) {
+                    $onFailure($attempt, $lastMessage);
+                }
+            } finally {
+                $this->removeDirectory($workDirectory);
+            }
+        }
+
+        throw new RestoreFailedException(sprintf(
+            'Every attempt failed. The protected copy [%s] is untouched and still stored: %s',
+            $name,
+            $lastMessage,
+        ));
+    }
+
+    /**
      * Put data back from an artifact on disk, with no row and no destination
      * involved. This is the path recovery uses, so it can restore from a
      * throwaway copy of the protected archive and leave the original alone.

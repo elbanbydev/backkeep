@@ -146,6 +146,18 @@ final class BackupController
             return back()->with('hifz_error', $exception->getMessage());
         }
 
+        // A kept copy is the admin's call. Send them to the page that asks.
+        if ($result->protectedCopy !== null) {
+            return redirect()
+                ->route('hifz.ui.protected', ['copy' => $result->protectedCopy])
+                ->with('hifz_status', sprintf(
+                    'Restored %s: %d statement(s), %d file(s). Keep or delete the protected copy below.',
+                    $model->name,
+                    $result->statements,
+                    $result->files,
+                ));
+        }
+
         return redirect()
             ->route('hifz.ui.show', $backup)
             ->with('hifz_status', sprintf(

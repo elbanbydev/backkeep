@@ -28,6 +28,7 @@ final class RecoverCommand extends Command
     protected $signature = 'hifz:recover
         {--lift : Bring the application back up and clear the restore marker}
         {--restore-safety : Put the state back from the protected copy taken before the restore}
+        {--copy= : Roll back to this kept protected copy by name, even when no restore failed}
         {--force : Confirm that the protected copy may replace live data}';
 
     protected $description = 'Inspect and clean up after a restore that did not finish.';
@@ -39,6 +40,24 @@ final class RecoverCommand extends Command
         ProtectedCopy $protected,
     ): int {
         $marker = $state->read();
+
+        $copy = $this->option('copy');
+
+        if ((bool) $this->option('restore-safety') && is_string($copy) && $copy !== '') {
+            if ($protected->find($copy) === null) {
+                $this->error(sprintf('There is no protected copy called [%s]. See: php artisan hifz:protected list', $copy));
+
+                return self::FAILURE;
+            }
+
+            if (! (bool) $this->option('force')) {
+                $this->error(sprintf('Rolling back to %s replaces live data. Add --force when you mean it.', $copy));
+
+                return self::FAILURE;
+            }
+
+            return $this->rollback($hifz, $protected, $copy, 'full');
+        }
 
         if ((bool) $this->option('restore-safety')) {
             return $this->restoreProtected($hifz, $protected, $marker);
@@ -82,44 +101,36 @@ final class RecoverCommand extends Command
             return self::FAILURE;
         }
 
-        $type = (string) ($marker['type'] ?? 'full');
-        $attempts = max(1, (int) config('hifz.restore.safety_retries', 3));
-        $lastMessage = 'unknown error';
+        return $this->rollback($hifz, $protected, $name, (string) ($marker['type'] ?? 'full'));
+    }
 
-        for ($attempt = 1; $attempt <= $attempts; $attempt++) {
-            $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-recovery-'.bin2hex(random_bytes(6));
+    private function rollback(HifzManager $hifz, ProtectedCopy $protected, string $name, string $type): int
+    {
+        try {
+            $outcome = $hifz->rollbackToProtected(
+                $name,
+                $type,
+                fn (int $attempt, string $message) => $this->warn(sprintf('Attempt %d failed: %s', $attempt, $message)),
+            );
+        } catch (\Throwable $exception) {
+            $this->error(sprintf(
+                '%s The file is at %s.',
+                $exception->getMessage(),
+                $protected->directory().'/'.$name.'.zip',
+            ));
 
-            try {
-                // A fresh throwaway copy every time: the protected archive is
-                // only ever read, so a failed attempt cannot damage the way back.
-                $copy = $protected->workingCopy($name, $workDirectory);
-                $result = $hifz->restoreFromArtifact($copy, $type);
-
-                $this->info(sprintf(
-                    'Recovered from the protected copy on attempt %d of %d: %d statement(s), %d file(s).',
-                    $attempt,
-                    $attempts,
-                    $result->statements,
-                    $result->files,
-                ));
-                $this->line(sprintf('The protected copy %s is untouched.', $name));
-
-                return self::SUCCESS;
-            } catch (\Throwable $exception) {
-                $lastMessage = $exception->getMessage();
-                $this->warn(sprintf('Attempt %d failed: %s', $attempt, $exception->getMessage()));
-            } finally {
-                $this->removeDirectory($workDirectory);
-            }
+            return self::FAILURE;
         }
 
-        $this->error(sprintf(
-            'Every attempt failed. The protected copy is still at %s, so nothing is lost: %s',
-            $protected->directory().'/'.$name.'.zip',
-            $lastMessage,
+        $this->info(sprintf(
+            'Recovered from the protected copy on attempt %d: %d statement(s), %d file(s).',
+            $outcome['attempts'],
+            $outcome['result']->statements,
+            $outcome['result']->files,
         ));
+        $this->line(sprintf('The protected copy %s is untouched.', $name));
 
-        return self::FAILURE;
+        return self::SUCCESS;
     }
 
     /**
@@ -163,27 +174,5 @@ final class RecoverCommand extends Command
         $this->line('  php artisan hifz:protected list                       see the copies and their sizes');
 
         return self::SUCCESS;
-    }
-
-    private function removeDirectory(string $directory): void
-    {
-        if ($directory === '' || ! is_dir($directory)) {
-            return;
-        }
-
-        $iterator = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::CHILD_FIRST,
-        );
-
-        foreach ($iterator as $item) {
-            if (! $item instanceof \SplFileInfo) {
-                continue;
-            }
-
-            $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
-        }
-
-        @rmdir($directory);
     }
 }

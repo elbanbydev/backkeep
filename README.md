@@ -263,9 +263,9 @@ small honest one:
   and getting one of them wrong is how a restore quietly loses a column
   default.
 - **No per-table backup or restore.** The unit is the whole database.
-- **No web UI.** This is a package, not a panel. The reference admin panel's
-  screens are what the feature set was chosen from; the implementation is
-  Artisan commands, events and a small API.
+- **The web UI is optional and off by default.** The core is Artisan
+  commands, events and a small API; the pages are an add-on you turn on and
+  put behind your own middleware.
 - **Not tested against a live MySQL server yet.** The suite covers SQLite
   end to end (dump, restore, retention, encryption); the MySQL dumper is
   exercised through the same code paths but the CI database is SQLite. Say so
@@ -287,7 +287,8 @@ MIT. See [LICENSE.md](LICENSE.md).
 
 Off by default. When you turn it on you get the backup list with counters and
 filters, a page per backup with its operation log, restore behind a typed
-confirmation, and a settings page in six tabs.
+confirmation, the protected copies (keep, roll back, delete) and a settings
+page in six tabs.
 
 ```dotenv
 HIFZ_UI_ENABLED=true

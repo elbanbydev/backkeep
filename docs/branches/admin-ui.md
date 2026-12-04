@@ -16,6 +16,12 @@ Off by default.
 - Delete, with the same kind of modal, and a download link that streams the
   artifact from whichever destination holds it.
 - Take a backup from the list page: type and environment, run inline.
+- `GET {prefix}/protected` — the protected copies taken before restores. After
+  a restore from the UI you land here with that copy highlighted and the
+  choice in front of you: keep it (do nothing), roll back to it, or delete it.
+  Rollback and delete both need the copy name typed exactly. Nothing is ever
+  deleted automatically, and a rollback restores from a throwaway copy, so the
+  protected one is never changed.
 - `GET {prefix}/settings/{tab}` — six tabs: General, Database, Files,
   Destinations, Retention (with the schedule and the stale-after threshold),
   Notifications.
