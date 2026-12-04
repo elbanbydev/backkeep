@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Health monitoring: `hifz:doctor` reports whether backups are still running,
+  the last one's age and the state of every destination; optional Slack,
+  Discord and Telegram webhooks announce a completed or failed backup.
+- Integrity verification: every backup records a SHA-256 of its artifact,
+  `hifz:verify` checks it on demand, and a restore refuses an artifact whose
+  hash no longer matches.
+- Cloud destinations: any number of named filesystem disks, tried in the
+  configured order, with per-destination retries, and `hifz:destinations` to
+  prove each one can be written to.
+
 ## 0.1.0 - 2026-12-04
 
 First release, experimental.
