@@ -8,6 +8,7 @@ use Hifz\Contracts\DatabaseDumper;
 use Hifz\Exceptions\BackupFailedException;
 use Hifz\Exceptions\HifzException;
 use Hifz\Support\ProcessRunner;
+use Illuminate\Database\Connection;
 
 /**
  * PostgreSQL dumps through the official client binaries.
@@ -29,6 +30,7 @@ final class PgsqlDumper implements DatabaseDumper
         private readonly ?string $restoreBinary = null,
         private readonly int $timeout = 600,
         private readonly ?ProcessRunner $runner = null,
+        private readonly ?Connection $database = null,
     ) {}
 
     public function dump(string $targetPath): int
@@ -47,12 +49,46 @@ final class PgsqlDumper implements DatabaseDumper
             throw new BackupFailedException(sprintf('The dump [%s] is missing.', $dumpPath));
         }
 
-        $this->run(
-            $this->binary($this->restoreBinary, 'psql'),
-            array_merge($this->connectionArguments(), ['-v', 'ON_ERROR_STOP=1', '--single-transaction', '-f', $dumpPath]),
-        );
+        $cleaned = $this->cleanDump($dumpPath);
+
+        try {
+            $this->run(
+                $this->binary($this->restoreBinary, 'psql'),
+                array_merge($this->connectionArguments(), ['-v', 'ON_ERROR_STOP=1', '--single-transaction', '-f', $cleaned]),
+            );
+        } finally {
+            if ($cleaned !== $dumpPath) {
+                @unlink($cleaned);
+            }
+        }
 
         return 1;
+    }
+
+    /**
+     * A dump written by a newer pg_dump can set a session setting this server
+     * does not have, and psql then stops before restoring anything.
+     */
+    private function cleanDump(string $dumpPath): string
+    {
+        if ($this->database === null) {
+            return $dumpPath;
+        }
+
+        try {
+            $statement = $this->database->getPdo()->query('select name from pg_settings');
+
+            if ($statement === false) {
+                return $dumpPath;
+            }
+
+            /** @var list<string> $settings */
+            $settings = $statement->fetchAll(\PDO::FETCH_COLUMN);
+        } catch (\Throwable) {
+            return $dumpPath;
+        }
+
+        return PgsqlDumpSanitizer::clean($dumpPath, $settings) ?? $dumpPath;
     }
 
     public function tableCount(): int

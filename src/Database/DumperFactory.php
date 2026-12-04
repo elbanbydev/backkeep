@@ -60,6 +60,7 @@ final class DumperFactory
                     : (string) $this->config->get('hifz.database.restore.binary'),
                 (int) $this->config->get('hifz.database.dump.timeout', 600),
                 $this->runner,
+                $connection,
             ),
             default => throw new BackupFailedException(sprintf(
                 'Hifz cannot dump a [%s] connection. Supported drivers: mysql, mariadb, sqlite, pgsql.',
