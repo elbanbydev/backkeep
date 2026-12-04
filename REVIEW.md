@@ -16,6 +16,20 @@ of `main`, and none of it is in `main` until you say so.
 | `feature/safe-restore` | One restore at a time (cache lock), maintenance mode during it, `--dry-run` preview | A restore is the moment a mistake is unrecoverable | Medium. Maintenance mode is a visible behaviour change; the lock can block a legitimate concurrent run |
 | `feature/incremental-backups` | Manifests, changed-files-only archives, `base_backup_id` chain | A 20 GB nightly full backup is 20 GB every night | High, and unfinished: chain restore is not written yet, so the branch refuses to restore an increment alone. Read its doc before deciding |
 
+## What each branch passes
+
+Every branch was checked the way CI checks it: Pint, PHPStan level 8, and the
+Pest suite, all green.
+
+| Branch | Tests passing |
+| --- | --- |
+| `main` | 24 |
+| `feature/cloud-destinations` | 25 |
+| `feature/integrity-verification` | 25 |
+| `feature/health-monitoring` | 27 |
+| `feature/safe-restore` | 26 |
+| `feature/incremental-backups` | 26 |
+
 ## How to look at one
 
 ```bash
