@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Database dumps leave out `sessions`, `cache` and `cache_locks` by default (MySQL/MariaDB), so a restore no longer signs everyone out. Existing published configs keep their own `exclude_tables`.
+
 ## 0.2.0 - 2026-12-04
 
 - Safe restore: before any restore, a full protected copy of the live state

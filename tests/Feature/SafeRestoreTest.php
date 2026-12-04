@@ -224,3 +224,9 @@ it('is not left locked when the cache store lives in the database that was resto
     // A second operation can start straight away.
     expect(fn () => Hifz::run('database'))->not->toThrow(Hifz\Exceptions\HifzException::class);
 });
+
+it('leaves sessions and cache out of database dumps by default', function (): void {
+    $defaults = require __DIR__.'/../../config/hifz.php';
+
+    expect($defaults['database']['exclude_tables'])->toEqualCanonicalizing(['sessions', 'cache', 'cache_locks']);
+});

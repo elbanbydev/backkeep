@@ -109,7 +109,11 @@ return [
     'database' => [
         'connection' => env('HIFZ_DB_CONNECTION'),
         'chunk' => (int) env('HIFZ_DB_CHUNK', 500),
-        'exclude_tables' => [],
+        // Tables a MySQL/MariaDB dump leaves out, and therefore a restore
+        // leaves alone. Sessions and cache hold nothing worth keeping, and
+        // restoring them signs everyone out (the admin who just ran the
+        // restore included) and brings back a stale cache lock.
+        'exclude_tables' => ['sessions', 'cache', 'cache_locks'],
         'dump' => [
             'binary' => env('HIFZ_DB_DUMP_BINARY'),
             'timeout' => (int) env('HIFZ_DB_DUMP_TIMEOUT', 600),
