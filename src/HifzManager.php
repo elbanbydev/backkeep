@@ -24,6 +24,7 @@ use Hifz\Models\Backup;
 use Hifz\Support\Encrypter;
 use Hifz\Support\FileTree;
 use Hifz\Support\OperationLock;
+use Hifz\Support\RestoreState;
 use Hifz\Support\Retention;
 use Hifz\Support\StatementSplitter;
 use Illuminate\Contracts\Bus\Dispatcher;
@@ -48,6 +49,7 @@ final class HifzManager
         private readonly Dispatcher $bus,
         private readonly Application $app,
         private readonly OperationLock $lock,
+        private readonly RestoreState $state,
     ) {}
 
     public function run(BackupType|string $type = BackupType::Full, ?string $environment = null): Backup
@@ -135,25 +137,49 @@ final class HifzManager
         }
 
         $this->lock->acquire((int) $this->config->get('hifz.lock_seconds', 3600));
+
         $maintenance = (bool) $this->config->get('hifz.restore.maintenance_mode', true);
-
-        if ($maintenance) {
-            Artisan::call('down', ['--render' => 'errors::503']);
-        }
-
-        event(new RestoreStarted($backup));
-
-        $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-restore-'.bin2hex(random_bytes(6));
-
-        if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
-            throw new RestoreFailedException(sprintf('Could not create the working directory [%s].', $workDirectory));
-        }
-
+        $wentDown = false;
+        $workDirectory = '';
         $steps = [];
         $statements = 0;
         $files = 0;
 
         try {
+            // The way back, taken before anything is replaced. If it cannot be
+            // taken, nothing is touched at all.
+            $safety = $this->safetyBackup($restoreType);
+
+            // Written before the application goes offline, so a process that
+            // dies here leaves a note behind instead of a silent half-restore.
+            $this->state->start(
+                (int) $backup->getKey(),
+                $backup->name,
+                $restoreType->value,
+                $safety === null ? null : [
+                    'id' => (int) $safety->getKey(),
+                    'name' => $safety->name,
+                    'destination' => $safety->destination,
+                    'path' => $safety->path,
+                    'size' => $safety->size,
+                    'type' => $safety->type->value,
+                ],
+                $maintenance,
+            );
+
+            if ($maintenance) {
+                Artisan::call('down', ['--render' => 'errors::503']);
+                $wentDown = true;
+            }
+
+            event(new RestoreStarted($backup));
+
+            $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-restore-'.bin2hex(random_bytes(6));
+
+            if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
+                throw new RestoreFailedException(sprintf('Could not create the working directory [%s].', $workDirectory));
+            }
+
             $local = $this->pullArtifact($backup, $workDirectory);
             $steps[] = 'Copied the backup down from '.($backup->destination ?? 'the primary destination').'.';
 
@@ -205,22 +231,59 @@ final class HifzManager
                 $steps[] = sprintf('Files restored: %d.', $files);
             }
 
+            $this->state->finish();
+
             event(new RestoreCompleted($backup));
 
             return new RestoreResult((int) $backup->getKey(), $restoreType, $steps, $statements, $files);
         } catch (\Throwable $exception) {
+            // Keep the marker: it is the only record of what was being
+            // restored when the data ended up in the state it is in.
+            $this->state->fail($exception->getMessage());
+
             event(new RestoreFailed($backup));
 
             throw new RestoreFailedException($exception->getMessage(), 0, $exception);
         } finally {
-            $this->removeDirectory($workDirectory);
+            if ($workDirectory !== '') {
+                $this->removeDirectory($workDirectory);
+            }
 
-            if ($maintenance) {
+            // Whatever happened above, the application does not stay offline
+            // because of this package.
+            if ($wentDown) {
                 Artisan::call('up');
             }
 
             $this->lock->release();
         }
+    }
+
+    /**
+     * A backup of the live data, taken before a restore replaces it.
+     */
+    private function safetyBackup(RestoreType $type): ?Backup
+    {
+        if (! (bool) $this->config->get('hifz.restore.safety_backup', true)) {
+            return null;
+        }
+
+        $backupType = match ($type) {
+            RestoreType::Database => BackupType::Database,
+            RestoreType::Files => BackupType::Files,
+            RestoreType::Full => BackupType::Full,
+        };
+
+        $safety = $this->runner->run($backupType, 'pre-restore');
+
+        if (! $safety->isCompleted()) {
+            throw new RestoreFailedException(sprintf(
+                'The backup of the live data failed (%s), so nothing was replaced. Fix that first, or turn hifz.restore.safety_backup off if you accept the risk.',
+                (string) $safety->error,
+            ));
+        }
+
+        return $safety;
     }
 
     /**

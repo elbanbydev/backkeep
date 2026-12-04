@@ -48,6 +48,22 @@ final class OperationLock
         $this->lock = $lock;
     }
 
+    /**
+     * Drop the lock without holding it: what a person runs after a process
+     * died holding it, so they do not have to wait for lock_seconds.
+     */
+    public function forceRelease(): void
+    {
+        $store = $this->cache->store();
+        $concrete = $store instanceof CacheRepository ? $store->getStore() : $store;
+
+        if ($concrete instanceof LockProvider) {
+            $concrete->lock(self::KEY)->forceRelease();
+        }
+
+        $this->lock = null;
+    }
+
     public function release(): void
     {
         $this->lock?->release();

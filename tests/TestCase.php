@@ -20,6 +20,8 @@ abstract class TestCase extends OrchestraTestCase
 
     protected string $backupDirectory = '';
 
+    protected string $restoreStateFile = '';
+
     /**
      * @param  Application  $app
      */
@@ -45,6 +47,7 @@ abstract class TestCase extends OrchestraTestCase
         ]);
 
         $app['config']->set('hifz.destinations.local.path', $this->backupDirectory);
+        $app['config']->set('hifz.restore.state_path', $this->restoreStateFile);
         $app['config']->set('hifz.archive.temporary_path', sys_get_temp_dir());
         $app['config']->set('hifz.notifications.mail.enabled', false);
         $app['config']->set('hifz.retention.max_count', 10);
@@ -73,6 +76,10 @@ abstract class TestCase extends OrchestraTestCase
 
         if ($this->databaseFile !== '' && is_file($this->databaseFile)) {
             @unlink($this->databaseFile);
+        }
+
+        if ($this->restoreStateFile !== '' && is_file($this->restoreStateFile)) {
+            @unlink($this->restoreStateFile);
         }
 
         $this->removeDirectory($this->backupDirectory);

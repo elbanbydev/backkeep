@@ -9,6 +9,7 @@ use Hifz\Console\CleanCommand;
 use Hifz\Console\DeleteCommand;
 use Hifz\Console\ListCommand;
 use Hifz\Console\NotifyTestCommand;
+use Hifz\Console\RecoverCommand;
 use Hifz\Console\RestoreCommand;
 use Hifz\Console\RunCommand;
 use Hifz\Console\StatsCommand;
@@ -59,6 +60,7 @@ final class HifzServiceProvider extends ServiceProvider
                 CleanCommand::class,
                 TestCommand::class,
                 NotifyTestCommand::class,
+                RecoverCommand::class,
             ]);
         }
 
