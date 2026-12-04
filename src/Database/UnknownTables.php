@@ -27,10 +27,7 @@ final class UnknownTables
             return [];
         }
 
-        $sql = (string) @file_get_contents($sqlPath);
-        preg_match_all('/CREATE TABLE (?:IF NOT EXISTS )?`([^`]+)`/i', $sql, $matches);
-
-        $inDump = array_flip($matches[1]);
+        $inDump = array_flip(self::tablesInDump($sqlPath));
 
         if ($inDump === []) {
             // A dump with no tables in it is not a state to drop everything to.
@@ -55,6 +52,35 @@ final class UnknownTables
         sort($unknown);
 
         return $unknown;
+    }
+
+    /**
+     * The tables a dump creates, read line by line so a large dump is not held in memory.
+     *
+     * @return list<string>
+     */
+    private static function tablesInDump(string $sqlPath): array
+    {
+        $handle = @fopen($sqlPath, 'rb');
+
+        if ($handle === false) {
+            return [];
+        }
+
+        $tables = [];
+        $continued = false;
+
+        while (($line = fgets($handle, 4096)) !== false) {
+            if (! $continued && preg_match('/^CREATE TABLE (?:IF NOT EXISTS )?`([^`]+)`/i', $line, $match) === 1) {
+                $tables[] = $match[1];
+            }
+
+            $continued = ! str_ends_with($line, "\n");
+        }
+
+        fclose($handle);
+
+        return $tables;
     }
 
     /**

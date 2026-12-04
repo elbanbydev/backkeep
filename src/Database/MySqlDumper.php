@@ -61,9 +61,7 @@ final class MySqlDumper implements DatabaseDumper
 
     public function restore(string $dumpPath): int
     {
-        $sql = @file_get_contents($dumpPath);
-
-        if ($sql === false) {
+        if (! is_file($dumpPath) || ! is_readable($dumpPath)) {
             throw new BackupFailedException(sprintf('Could not read the dump [%s].', $dumpPath));
         }
 
@@ -72,7 +70,7 @@ final class MySqlDumper implements DatabaseDumper
         $executed = 0;
 
         try {
-            foreach (StatementSplitter::split($sql) as $statement) {
+            foreach (StatementSplitter::fromFile($dumpPath) as $statement) {
                 $this->pdo->exec($statement);
                 $executed++;
             }

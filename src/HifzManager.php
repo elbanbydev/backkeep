@@ -438,8 +438,7 @@ final class HifzManager
             }
 
             if ($restoreType->includesDatabase() && $sqlPath !== null) {
-                $sql = (string) file_get_contents($sqlPath);
-                $statements = count(StatementSplitter::split($sql));
+                $statements = StatementSplitter::countInFile($sqlPath);
                 $steps[] = sprintf('Would run %d SQL statements.', $statements);
 
                 $unknown = $this->unknownTables($sqlPath);

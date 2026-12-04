@@ -34,3 +34,16 @@ it('ignores semicolons in comments', function (): void {
 it('returns nothing for empty input', function (): void {
     expect(StatementSplitter::split('   '))->toBe([]);
 });
+
+it('gives the same statements however the file is cut into pieces', function (): void {
+    $sql = "-- c\nINSERT INTO t VALUES ('a;b', 'it''s', \"x\\\"y\");/* ; */\nINSERT INTO `t;1` VALUES (1);\nSELECT 2 -- tail ;\n;SELECT '--'; SELECT 3";
+    $expected = StatementSplitter::split($sql);
+    $path = tempnam(sys_get_temp_dir(), 'hifz-split-');
+    file_put_contents($path, $sql);
+
+    foreach ([1, 2, 3, 5, 7, 13, 1000] as $size) {
+        expect(iterator_to_array(StatementSplitter::fromFile($path, $size), false))->toBe($expected);
+    }
+
+    @unlink($path);
+});

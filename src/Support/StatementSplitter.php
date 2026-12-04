@@ -19,123 +19,197 @@ final class StatementSplitter
      */
     public static function split(string $sql): array
     {
-        $statements = [];
-        $buffer = '';
-        $length = strlen($sql);
+        return iterator_to_array(self::walk(static function () use ($sql): iterable {
+            yield $sql;
+        }), false);
+    }
 
+    /**
+     * Statements from a file, one at a time, reading it in small pieces.
+     *
+     * A restore of a large database must not hold the whole dump in memory:
+     * only the statement being built is kept.
+     *
+     * @return \Generator<int, string>
+     */
+    public static function fromFile(string $path, int $chunkBytes = 262144): \Generator
+    {
+        $handle = @fopen($path, 'rb');
+
+        if ($handle === false) {
+            throw new \RuntimeException(sprintf('Could not read the dump [%s].', $path));
+        }
+
+        try {
+            yield from self::walk(static function () use ($handle, $chunkBytes): iterable {
+                while (! feof($handle)) {
+                    $piece = fread($handle, max(1, $chunkBytes));
+
+                    if ($piece === false) {
+                        return;
+                    }
+
+                    if ($piece !== '') {
+                        yield $piece;
+                    }
+                }
+            });
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    public static function countInFile(string $path): int
+    {
+        $count = 0;
+
+        foreach (self::fromFile($path) as $unused) {
+            $count++;
+        }
+
+        return $count;
+    }
+
+    /**
+     * @param  callable(): iterable<string>  $chunks
+     * @return \Generator<int, string>
+     */
+    private static function walk(callable $chunks): \Generator
+    {
+        $buffer = '';
         $inSingle = false;
         $inDouble = false;
         $inBacktick = false;
         $inLineComment = false;
         $inBlockComment = false;
+        $pending = '';
 
-        for ($i = 0; $i < $length; $i++) {
-            $char = $sql[$i];
-            $next = $i + 1 < $length ? $sql[$i + 1] : '';
+        $pieces = (static function () use ($chunks): \Generator {
+            yield from $chunks();
+            yield null;
+        })();
 
-            if ($inLineComment) {
-                if ($char === "\n") {
-                    $inLineComment = false;
-                    $buffer .= $char;
+        foreach ($pieces as $piece) {
+            $final = $piece === null;
+            $sql = $pending.($piece ?? '');
+            $pending = '';
+            $length = strlen($sql);
+
+            for ($i = 0; $i < $length; $i++) {
+                $char = $sql[$i];
+
+                // A two character token can straddle two pieces: wait for the next one.
+                if (! $final && $i + 1 >= $length && in_array($char, ['-', '/', '*', '\\', "'", '"', '`'], true)) {
+                    $pending = $char;
+
+                    break;
                 }
 
-                continue;
-            }
+                $next = $i + 1 < $length ? $sql[$i + 1] : '';
 
-            if ($inBlockComment) {
-                if ($char === '*' && $next === '/') {
-                    $inBlockComment = false;
-                    $i++;
-                }
-
-                continue;
-            }
-
-            if ($inSingle || $inDouble || $inBacktick) {
-                $buffer .= $char;
-
-                if ($char === '\\' && $next !== '' && ! $inBacktick) {
-                    $buffer .= $next;
-                    $i++;
+                if ($inLineComment) {
+                    if ($char === "\n") {
+                        $inLineComment = false;
+                        $buffer .= $char;
+                    }
 
                     continue;
                 }
 
-                $quote = $inSingle ? "'" : ($inDouble ? '"' : '`');
+                if ($inBlockComment) {
+                    if ($char === '*' && $next === '/') {
+                        $inBlockComment = false;
+                        $i++;
+                    }
 
-                if ($char === $quote) {
-                    if ($next === $quote) {
+                    continue;
+                }
+
+                if ($inSingle || $inDouble || $inBacktick) {
+                    $buffer .= $char;
+
+                    if ($char === '\\' && $next !== '' && ! $inBacktick) {
                         $buffer .= $next;
                         $i++;
 
                         continue;
                     }
 
-                    $inSingle = $inDouble = $inBacktick = false;
+                    $quote = $inSingle ? "'" : ($inDouble ? '"' : '`');
+
+                    if ($char === $quote) {
+                        if ($next === $quote) {
+                            $buffer .= $next;
+                            $i++;
+
+                            continue;
+                        }
+
+                        $inSingle = $inDouble = $inBacktick = false;
+                    }
+
+                    continue;
                 }
 
-                continue;
-            }
+                if ($char === '-' && $next === '-') {
+                    $inLineComment = true;
+                    $i++;
 
-            if ($char === '-' && $next === '-') {
-                $inLineComment = true;
-                $i++;
-
-                continue;
-            }
-
-            if ($char === '#') {
-                $inLineComment = true;
-
-                continue;
-            }
-
-            if ($char === '/' && $next === '*') {
-                $inBlockComment = true;
-                $i++;
-
-                continue;
-            }
-
-            if ($char === "'") {
-                $inSingle = true;
-                $buffer .= $char;
-
-                continue;
-            }
-
-            if ($char === '"') {
-                $inDouble = true;
-                $buffer .= $char;
-
-                continue;
-            }
-
-            if ($char === '`') {
-                $inBacktick = true;
-                $buffer .= $char;
-
-                continue;
-            }
-
-            if ($char === ';') {
-                $statement = trim($buffer);
-                if ($statement !== '') {
-                    $statements[] = $statement;
+                    continue;
                 }
-                $buffer = '';
 
-                continue;
+                if ($char === '#') {
+                    $inLineComment = true;
+
+                    continue;
+                }
+
+                if ($char === '/' && $next === '*') {
+                    $inBlockComment = true;
+                    $i++;
+
+                    continue;
+                }
+
+                if ($char === "'") {
+                    $inSingle = true;
+                    $buffer .= $char;
+
+                    continue;
+                }
+
+                if ($char === '"') {
+                    $inDouble = true;
+                    $buffer .= $char;
+
+                    continue;
+                }
+
+                if ($char === '`') {
+                    $inBacktick = true;
+                    $buffer .= $char;
+
+                    continue;
+                }
+
+                if ($char === ';') {
+                    $statement = trim($buffer);
+                    if ($statement !== '') {
+                        yield $statement;
+                    }
+                    $buffer = '';
+
+                    continue;
+                }
+
+                $buffer .= $char;
             }
-
-            $buffer .= $char;
         }
 
         $statement = trim($buffer);
-        if ($statement !== '') {
-            $statements[] = $statement;
-        }
 
-        return $statements;
+        if ($statement !== '') {
+            yield $statement;
+        }
     }
 }
