@@ -21,7 +21,7 @@ Most backup tools stop at "the file was written". The interesting part is what c
 
 ## Requirements
 
-- PHP 8.2 or newer
+- PHP 8.1 or newer
 - Laravel 10, 11, 12 or 13
 - `ext-zip` for file backups
 - `ext-pdo` and the driver for your database
@@ -208,7 +208,7 @@ Events: `BackupStarted`, `BackupCompleted`, `BackupFailed`, `RestoreStarted`, `R
 
 ## What has been tested, and what has not
 
-Tested against real servers (not mocks), restoring over a live database and comparing the data afterwards: MySQL 8.4, MariaDB 10.11, PostgreSQL 14 and SQLite, with unicode, quotes, binary, JSON, NULLs, foreign keys, views and sequences, and a 500,000 row table (about 125 MB of data) restored with 44 MB of PHP memory. FTP against a real FTP server and S3 through an S3-compatible server. Webhook payloads were captured by a local receiver, so the exact HTTP request is verified, but not against the real Slack, Discord or Telegram services. CI runs Pint, PHPStan level 8 and Pest on PHP 8.2 to 8.5, plus a job that backs up and restores a real MySQL 8.4, MariaDB 10.11 and PostgreSQL 16.
+Tested against real servers (not mocks), restoring over a live database and comparing the data afterwards: MySQL 8.4, MariaDB 10.11, PostgreSQL 14 and SQLite, with unicode, quotes, binary, JSON, NULLs, foreign keys, views and sequences, and a 500,000 row table (about 125 MB of data) restored with 44 MB of PHP memory. FTP against a real FTP server and S3 through an S3-compatible server. Webhook payloads were captured by a local receiver, so the exact HTTP request is verified, but not against the real Slack, Discord or Telegram services. CI runs Pint, PHPStan level 8 and Pest on PHP 8.1 to 8.5 and on Laravel 10, 11, 12 and 13, plus a job that backs up and restores a real MySQL 8.4, MariaDB 10.11 and PostgreSQL 16.
 
 Said plainly:
 
