@@ -285,6 +285,35 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Web UI
+    |--------------------------------------------------------------------------
+    |
+    | Off by default, and it stays off until you turn it on. When it is on it
+    | registers a small set of Blade pages under the prefix below, behind the
+    | middleware you name: listing with filters and counters, one backup's
+    | detail page with its log, restore with a typed confirmation, and a
+    | settings page in six tabs.
+    |
+    | Put it behind your own auth middleware. The package cannot know how your
+    | application signs people in, and these pages can download a database.
+    |
+    | Settings saved in the UI are written to a JSON file in storage, not to
+    | your .env: the config file stays the source of truth, and a saved value
+    | is an override you can reset from the same page.
+    |
+    */
+
+    'ui' => [
+        'enabled' => (bool) env('HIFZ_UI_ENABLED', false),
+        'prefix' => env('HIFZ_UI_PREFIX', 'hifz'),
+        'middleware' => ['web'],
+        'per_page' => (int) env('HIFZ_UI_PER_PAGE', 20),
+        'title' => env('HIFZ_UI_TITLE', 'Hifz backups'),
+        'settings_path' => env('HIFZ_UI_SETTINGS_PATH'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Tables
     |--------------------------------------------------------------------------
     */

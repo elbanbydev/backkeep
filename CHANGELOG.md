@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Optional web UI, off by default: a backup list with counters and filters,
+  a detail page with the operation log, restore behind a typed confirmation,
+  delete, download, taking a backup from the page, and a settings page in six
+  tabs whose saved values live in a JSON file over the config rather than
+  rewriting your .env.
 - Health monitoring: `hifz:doctor` reports whether backups are still running,
   the last one's age and the state of every destination; optional Slack,
   Discord and Telegram webhooks announce a completed or failed backup.

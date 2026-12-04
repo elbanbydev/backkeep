@@ -18,6 +18,7 @@ use Hifz\Console\TestCommand;
 use Hifz\Console\VerifyCommand;
 use Hifz\Contracts\Archiver;
 use Hifz\Support\PathResolver;
+use Hifz\Ui\SettingsStore;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +29,10 @@ final class HifzServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/hifz.php', 'hifz');
+
+        // Settings saved from the UI sit on top of the config file, so the file
+        // stays the source of truth and a saved value is an override.
+        (new SettingsStore($this->app->make('config')))->apply();
 
         $this->app->singleton(
             PathResolver::class,
@@ -43,6 +48,7 @@ final class HifzServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'hifz');
 
         if ($this->app->runningInConsole()) {
             $this->publishes([
@@ -52,6 +58,10 @@ final class HifzServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__.'/../database/migrations' => database_path('migrations'),
             ], 'hifz-migrations');
+
+            $this->publishes([
+                __DIR__.'/../resources/views' => resource_path('views/vendor/hifz'),
+            ], 'hifz-views');
 
             $this->commands([
                 RunCommand::class,
@@ -69,6 +79,7 @@ final class HifzServiceProvider extends ServiceProvider
         }
 
         $this->registerRoutes();
+        $this->registerUi();
         $this->registerSchedule();
     }
 
@@ -84,6 +95,20 @@ final class HifzServiceProvider extends ServiceProvider
         Route::middleware(is_array($middleware) ? $middleware : ['web', 'signed'])
             ->prefix($prefix)
             ->group(__DIR__.'/../routes/hifz.php');
+    }
+
+    private function registerUi(): void
+    {
+        if (! (bool) config('hifz.ui.enabled', false)) {
+            return;
+        }
+
+        $middleware = config('hifz.ui.middleware', ['web']);
+        $prefix = (string) config('hifz.ui.prefix', 'hifz');
+
+        Route::middleware(is_array($middleware) ? $middleware : ['web'])
+            ->prefix($prefix)
+            ->group(__DIR__.'/../routes/hifz-ui.php');
     }
 
     private function registerSchedule(): void

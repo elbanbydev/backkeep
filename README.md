@@ -282,3 +282,25 @@ composer check     # Pint, PHPStan, Pest
 ## License
 
 MIT. See [LICENSE.md](LICENSE.md).
+
+## Web UI (optional)
+
+Off by default. When you turn it on you get the backup list with counters and
+filters, a page per backup with its operation log, restore behind a typed
+confirmation, and a settings page in six tabs.
+
+```dotenv
+HIFZ_UI_ENABLED=true
+```
+
+```php
+// config/hifz.php
+'ui' => [
+    'enabled' => true,
+    'middleware' => ['web', 'auth'],   // put it behind your own sign-in
+],
+```
+
+Settings changed in the UI are saved to `storage/app/hifz/settings.json` and
+layered over the config, so `config/hifz.php` stays the source of truth. See
+`docs/branches/admin-ui.md` for what it does and does not do.
