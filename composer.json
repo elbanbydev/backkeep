@@ -1,6 +1,6 @@
 {
     "name": "elbanbydev/hifz",
-    "description": "Hifz (حفظ) - Laravel backups you can trust: database and file backups, retention, encryption, scheduling, verified restore and a pluggable destination layer (local, a second copy, FTP, any Flysystem disk). Experimental.",
+    "description": "Hifz (\u062d\u0641\u0638) - Laravel backups you can trust: database and file backups, retention, encryption, scheduling, verified restore and a pluggable destination layer (local, a second copy, FTP, any Flysystem disk). Experimental.",
     "keywords": [
         "laravel",
         "backup",
@@ -20,14 +20,15 @@
     ],
     "license": "MIT",
     "require": {
-        "php": "^8.2",
         "illuminate/console": "^11.0 || ^12.0",
         "illuminate/contracts": "^11.0 || ^12.0",
         "illuminate/database": "^11.0 || ^12.0",
         "illuminate/filesystem": "^11.0 || ^12.0",
+        "illuminate/http": "^11.0 || ^12.0",
         "illuminate/mail": "^11.0 || ^12.0",
         "illuminate/queue": "^11.0 || ^12.0",
-        "illuminate/support": "^11.0 || ^12.0"
+        "illuminate/support": "^11.0 || ^12.0",
+        "php": "^8.2"
     },
     "require-dev": {
         "larastan/larastan": "^2.9 || ^3.0",

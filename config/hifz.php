@@ -234,6 +234,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Monitoring
+    |--------------------------------------------------------------------------
+    |
+    | stale_after_hours is the age at which a backup counts as missing rather
+    | than late. webhooks reach a phone: Slack, Discord, Telegram or any URL
+    | that accepts a JSON body.
+    |
+    */
+
+    'monitoring' => [
+        'stale_after_hours' => (int) env('HIFZ_STALE_AFTER_HOURS', 48),
+        'minimum_free_megabytes' => (int) env('HIFZ_MIN_FREE_MB', 512),
+        'webhooks' => [],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Download route
     |--------------------------------------------------------------------------
     |
