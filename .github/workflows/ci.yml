@@ -29,6 +29,11 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
 
+      # PHP 8.1 can only install Laravel 10, which is past security support.
+      - name: Allow Laravel 10 to resolve on PHP 8.1
+        if: matrix.php == '8.1'
+        run: composer config audit.block-insecure false
+
       - name: Install dependencies
         run: composer update --prefer-dist --no-interaction --no-progress
 
