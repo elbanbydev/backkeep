@@ -51,6 +51,25 @@ final class HealthChecker
             ];
         }
 
+        if ($last instanceof Backup) {
+            try {
+                $enabled = array_keys($this->destinations->all());
+            } catch (\Throwable) {
+                $enabled = [];
+            }
+
+            $stored = array_keys((array) $last->locations);
+            $missing = $stored === [] ? [] : array_values(array_diff($enabled, $stored));
+
+            if ($missing !== []) {
+                $items[] = [
+                    'label' => 'Last backup reached every destination',
+                    'ok' => false,
+                    'detail' => 'missing on '.implode(', ', $missing),
+                ];
+            }
+        }
+
         $failedRecently = Backup::query()
             ->where('status', BackupStatus::Failed->value)
             ->where('created_at', '>=', now()->subDay())

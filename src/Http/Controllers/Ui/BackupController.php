@@ -115,7 +115,13 @@ final class BackupController
         $model = Backup::query()->findOrFail($backup);
         $name = $model->name;
 
-        $this->hifz->delete($backup);
+        try {
+            $this->hifz->delete($backup);
+        } catch (HifzException $exception) {
+            return redirect()
+                ->route('hifz.ui.show', ['backup' => $backup])
+                ->with('hifz_error', $exception->getMessage());
+        }
 
         return redirect()
             ->route('hifz.ui.index')

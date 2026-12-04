@@ -48,37 +48,46 @@ final class VerifyCommand extends Command
         $all = $destinations->all();
 
         foreach ($backups as $backup) {
-            $destination = $all[$backup->destination ?? ''] ?? ($all === [] ? null : reset($all));
+            // Every destination that was recorded as holding a copy, not just the first one.
+            $names = array_keys((array) $backup->locations);
 
-            if (! $destination instanceof Destination) {
-                $rows[] = [$backup->getKey(), $backup->name, 'SKIP', 'no destination'];
-
-                continue;
+            if ($names === []) {
+                $names = [(string) ($backup->destination ?? array_key_first($all) ?? '')];
             }
 
-            $temporary = tempnam(sys_get_temp_dir(), 'hifz-verify-');
+            foreach ($names as $name) {
+                $destination = $all[$name] ?? null;
 
-            if ($temporary === false) {
-                $rows[] = [$backup->getKey(), $backup->name, 'SKIP', 'no temp file'];
+                if (! $destination instanceof Destination) {
+                    $rows[] = [$backup->getKey(), $backup->name, $name, 'SKIP', 'destination is not enabled any more'];
 
-                continue;
-            }
+                    continue;
+                }
 
-            try {
-                $destination->copyTo($backup->fileName(), $temporary);
-                $actual = Checksum::ofFile($temporary);
-                $ok = hash_equals((string) $backup->checksum, $actual);
-                $failed = $failed || ! $ok;
-                $rows[] = [$backup->getKey(), $backup->name, $ok ? 'ok' : 'MISMATCH', substr($actual, 0, 12)];
-            } catch (\Throwable $exception) {
-                $failed = true;
-                $rows[] = [$backup->getKey(), $backup->name, 'FAIL', $exception->getMessage()];
-            } finally {
-                @unlink($temporary);
+                $temporary = tempnam(sys_get_temp_dir(), 'hifz-verify-');
+
+                if ($temporary === false) {
+                    $rows[] = [$backup->getKey(), $backup->name, $name, 'SKIP', 'no temp file'];
+
+                    continue;
+                }
+
+                try {
+                    $destination->copyTo($backup->fileName(), $temporary);
+                    $actual = Checksum::ofFile($temporary);
+                    $ok = hash_equals((string) $backup->checksum, $actual);
+                    $failed = $failed || ! $ok;
+                    $rows[] = [$backup->getKey(), $backup->name, $name, $ok ? 'ok' : 'MISMATCH', substr($actual, 0, 12)];
+                } catch (\Throwable $exception) {
+                    $failed = true;
+                    $rows[] = [$backup->getKey(), $backup->name, $name, 'FAIL', $exception->getMessage()];
+                } finally {
+                    @unlink($temporary);
+                }
             }
         }
 
-        $this->table(['ID', 'Name', 'Result', 'Detail'], $rows);
+        $this->table(['ID', 'Name', 'Destination', 'Result', 'Detail'], $rows);
 
         return $failed ? self::FAILURE : self::SUCCESS;
     }

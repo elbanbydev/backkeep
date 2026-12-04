@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hifz\Console;
 
+use Hifz\Exceptions\HifzException;
 use Hifz\HifzManager;
 use Illuminate\Console\Command;
 
@@ -11,7 +12,8 @@ final class DeleteCommand extends Command
 {
     protected $signature = 'hifz:delete
         {id : The backup id}
-        {--force : Delete without asking}';
+        {--force : Delete without asking}
+        {--forget : Drop the record even if a stored copy could not be removed}';
 
     protected $description = 'Delete a backup row and its stored files.';
 
@@ -25,7 +27,15 @@ final class DeleteCommand extends Command
             return self::SUCCESS;
         }
 
-        if (! $hifz->delete($id)) {
+        try {
+            $found = $hifz->delete($id, (bool) $this->option('forget'));
+        } catch (HifzException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
+        if (! $found) {
             $this->error(sprintf('There is no backup with id %d.', $id));
 
             return self::FAILURE;

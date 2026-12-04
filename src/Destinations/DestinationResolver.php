@@ -106,7 +106,9 @@ final class DestinationResolver
             'port' => (int) ($config['port'] ?? 21),
             'username' => (string) ($config['username'] ?? ''),
             'password' => (string) ($config['password'] ?? ''),
-            'root' => (string) ($config['path'] ?? ''),
+            // The login directory is the root. The folder below it is created on the first write,
+            // where a root that does not exist yet makes Flysystem's FTP adapter fail outright.
+            'root' => '',
             'passive' => (bool) ($config['passive'] ?? true),
             'ssl' => (bool) ($config['ssl'] ?? false),
             'timeout' => (int) ($config['timeout'] ?? 30),
@@ -115,7 +117,7 @@ final class DestinationResolver
         return new FilesystemDestination(
             $this->filesystems,
             'hifz-ftp',
-            '',
+            trim((string) ($config['path'] ?? ''), ''),
             'ftp',
         );
     }

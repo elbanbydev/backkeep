@@ -49,6 +49,10 @@ final class RunCommand extends Command
                 (string) $backup->destination,
             ));
 
+            if ($backup->error !== null && $backup->error !== '') {
+                $this->warn((string) $backup->error);
+            }
+
             return self::SUCCESS;
         }
 

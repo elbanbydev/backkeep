@@ -43,6 +43,10 @@ final class Notifier
             'Location: '.($backup->path ?? 'unknown'),
         ];
 
+        if ($backup->error !== null && $backup->error !== '') {
+            $lines[] = 'Warning: '.$backup->error;
+        }
+
         if ((bool) $this->config->get('hifz.notifications.mail.include_download_links', true)) {
             $links = $this->links($backup);
 

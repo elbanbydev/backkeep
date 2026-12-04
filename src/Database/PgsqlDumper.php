@@ -35,7 +35,7 @@ final class PgsqlDumper implements DatabaseDumper
     {
         $this->run(
             $this->binary($this->dumpBinary, 'pg_dump'),
-            array_merge($this->connectionArguments(), ['--no-owner', '--no-privileges', '-f', $targetPath]),
+            array_merge($this->connectionArguments(), ['--no-owner', '--no-privileges', '--clean', '--if-exists', '-f', $targetPath]),
         );
 
         return 1;
@@ -49,7 +49,7 @@ final class PgsqlDumper implements DatabaseDumper
 
         $this->run(
             $this->binary($this->restoreBinary, 'psql'),
-            array_merge($this->connectionArguments(), ['-v', 'ON_ERROR_STOP=1', '-f', $dumpPath]),
+            array_merge($this->connectionArguments(), ['-v', 'ON_ERROR_STOP=1', '--single-transaction', '-f', $dumpPath]),
         );
 
         return 1;

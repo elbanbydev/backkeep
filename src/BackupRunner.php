@@ -88,7 +88,7 @@ final class BackupRunner
             $plainName = $encrypted ? substr($artifact['file'], 0, -4) : $artifact['file'];
             $localArtifact = $this->buildArtifact($backup, $type, $workDirectory, $plainName, $encrypted);
 
-            [$destinationName, $location, $locations] = $this->store($backup, $localArtifact, $artifact['file']);
+            [$destinationName, $location, $locations, $failures] = $this->store($backup, $localArtifact, $artifact['file']);
 
             $size = filesize($localArtifact);
             $checksum = Checksum::ofFile($localArtifact);
@@ -102,7 +102,8 @@ final class BackupRunner
                 'checksum' => $checksum,
                 'finished_at' => now(),
                 'duration_ms' => (int) round((microtime(true) - $startedMicro) * 1000),
-                'error' => null,
+                // A completed backup that missed a destination says so, instead of looking fully healthy.
+                'error' => $failures === [] ? null : mb_substr($this->partialNote($failures), 0, 2000),
             ])->save();
 
             $this->log($backup, 'finish', 'info', sprintf(
@@ -230,7 +231,7 @@ final class BackupRunner
     }
 
     /**
-     * @return array{0:string, 1:string, 2:array<string, string>}
+     * @return array{0:string, 1:string, 2:array<string, string>, 3:array<string, string>}
      */
     private function store(Backup $backup, string $localArtifact, string $remoteName): array
     {
@@ -275,7 +276,21 @@ final class BackupRunner
             );
         }
 
-        return [$primaryName, $primaryLocation, $locations];
+        return [$primaryName, $primaryLocation, $locations, $failures];
+    }
+
+    /**
+     * @param  array<string, string>  $failures
+     */
+    private function partialNote(array $failures): string
+    {
+        $parts = [];
+
+        foreach ($failures as $name => $message) {
+            $parts[] = $name.' ('.$message.')';
+        }
+
+        return 'Stored, but not on every destination: '.implode('; ', $parts);
     }
 
     private function pruneIfNeeded(Backup $backup): void

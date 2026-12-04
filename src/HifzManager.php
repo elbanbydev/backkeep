@@ -468,7 +468,15 @@ final class HifzManager
         }
     }
 
-    public function delete(int $id): bool
+    /**
+     * Delete a backup and every stored copy of it.
+     *
+     * If a copy cannot be removed (a destination is down) the row stays, so the
+     * orphan can still be found and removed later. Pass $forget to drop the row anyway.
+     *
+     * @throws HifzException when a stored copy could not be removed
+     */
+    public function delete(int $id, bool $forget = false): bool
     {
         $backup = Backup::query()->find($id);
 
@@ -476,7 +484,12 @@ final class HifzManager
             return false;
         }
 
-        $this->runner->deleteStoredFiles($backup);
+        if (! $this->runner->deleteStoredFiles($backup) && ! $forget) {
+            throw new HifzException(
+                'A stored copy could not be removed, most likely because a destination is down. '
+                .sprintf('The backup was kept so you can retry. `php artisan hifz:delete %d --forget` drops the record anyway and leaves that copy behind.', $id),
+            );
+        }
 
         return (bool) $backup->delete();
     }
@@ -679,21 +692,42 @@ final class HifzManager
         $fileName = $backup->fileName();
         $destinations = $this->destinations->all();
         $name = $backup->destination ?? '';
-        $destination = $destinations[$name] ?? null;
 
-        if ($destination === null) {
-            $first = $destinations === [] ? false : reset($destinations);
-            $destination = $first instanceof Destination ? $first : null;
-        }
-
-        if ($destination === null) {
+        if ($destinations === []) {
             throw new HifzException('No destination is configured, so the backup cannot be read back.');
         }
 
-        $target = $workDirectory.'/'.$fileName;
-        $destination->copyTo($fileName, $target);
+        // The destination it was recorded on first, then every other one that holds a copy.
+        $ordered = [];
 
-        return $target;
+        if (isset($destinations[$name])) {
+            $ordered[$name] = $destinations[$name];
+        }
+
+        foreach ($destinations as $key => $candidate) {
+            $ordered[$key] ??= $candidate;
+        }
+
+        $target = $workDirectory.'/'.$fileName;
+        $errors = [];
+
+        foreach ($ordered as $key => $destination) {
+            try {
+                if (! $destination->exists($fileName)) {
+                    $errors[] = $key.': not there';
+
+                    continue;
+                }
+
+                $destination->copyTo($fileName, $target);
+
+                return $target;
+            } catch (\Throwable $exception) {
+                $errors[] = $key.': '.$exception->getMessage();
+            }
+        }
+
+        throw new HifzException(sprintf('The backup [%s] could not be read from any destination (%s).', $fileName, implode('; ', $errors)));
     }
 
     private function isZip(string $path): bool
