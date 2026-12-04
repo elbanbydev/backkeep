@@ -6,11 +6,11 @@ use Hifz\Enums\BackupStatus;
 use Hifz\Facades\Hifz;
 
 it('archives the configured files and honours exclusions', function (): void {
-    $directory = sys_get_temp_dir() . '/hifz-files-' . bin2hex(random_bytes(6));
-    mkdir($directory . '/nested', 0775, true);
-    file_put_contents($directory . '/one.txt', 'first file');
-    file_put_contents($directory . '/nested/two.txt', 'second file');
-    file_put_contents($directory . '/nested/skip.me', 'excluded');
+    $directory = sys_get_temp_dir().'/hifz-files-'.bin2hex(random_bytes(6));
+    mkdir($directory.'/nested', 0775, true);
+    file_put_contents($directory.'/one.txt', 'first file');
+    file_put_contents($directory.'/nested/two.txt', 'second file');
+    file_put_contents($directory.'/nested/skip.me', 'excluded');
 
     config()->set('hifz.files.include', [$directory]);
     config()->set('hifz.files.exclude', ['skip.me']);

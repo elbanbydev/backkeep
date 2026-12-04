@@ -13,9 +13,7 @@ use Hifz\Support\PathResolver;
  */
 final class ZipArchiver implements Archiver
 {
-    public function __construct(private readonly PathResolver $paths)
-    {
-    }
+    public function __construct(private readonly PathResolver $paths) {}
 
     public function archive(array $paths, string $targetZip, array $exclude = [], bool $followLinks = false): array
     {
@@ -82,7 +80,7 @@ final class ZipArchiver implements Archiver
                         continue;
                     }
 
-                    if ($zip->addFile($filePath, $this->archiveName($filePath)) === false) {
+                    if ($zip->addFile($filePath, $this->directoryEntryName($absolute, $filePath)) === false) {
                         continue;
                     }
 
@@ -139,7 +137,7 @@ final class ZipArchiver implements Archiver
                     continue;
                 }
 
-                $directory = dirname($target . '/' . $name);
+                $directory = dirname($target.'/'.$name);
 
                 if (! is_dir($directory) && ! @mkdir($directory, 0775, true) && ! is_dir($directory)) {
                     throw new BackupFailedException(sprintf('Could not create [%s] while restoring.', $directory));
@@ -151,7 +149,7 @@ final class ZipArchiver implements Archiver
                     throw new BackupFailedException(sprintf('Could not read [%s] from the archive.', $name));
                 }
 
-                $destination = $target . '/' . $name;
+                $destination = $target.'/'.$name;
                 $out = @fopen($destination, 'wb');
 
                 if ($out === false) {
@@ -174,7 +172,7 @@ final class ZipArchiver implements Archiver
     }
 
     /**
-     * @param list<string> $exclude
+     * @param  list<string>  $exclude
      */
     private function excluded(string $path, array $exclude): bool
     {
@@ -182,12 +180,12 @@ final class ZipArchiver implements Archiver
             return false;
         }
 
-        $normalised = '/' . trim(str_replace('\\', '/', $path), '/') . '/';
+        $normalised = '/'.trim(str_replace('\\', '/', $path), '/').'/';
 
         foreach ($exclude as $segment) {
             $segment = trim(str_replace('\\', '/', $segment), '/');
 
-            if ($segment !== '' && str_contains($normalised, '/' . $segment . '/')) {
+            if ($segment !== '' && str_contains($normalised, '/'.$segment.'/')) {
                 return true;
             }
         }
@@ -195,11 +193,44 @@ final class ZipArchiver implements Archiver
         return false;
     }
 
+    /**
+     * The name a single file gets inside the archive.
+     *
+     * A file under the application root keeps its relative path, which is what
+     * makes a restore land back in the right places. A file outside it, such as
+     * a database dump written to a temporary folder, is stored under its own
+     * name rather than the absolute path it happens to live at.
+     */
     private function archiveName(string $absolute): string
     {
-        $display = ltrim(str_replace('\\', '/', $this->paths->display($absolute)), '/');
+        $display = $this->paths->display($absolute);
+
+        if ($this->paths->isAbsolute($display)) {
+            return basename($absolute);
+        }
+
+        $display = ltrim(str_replace('\\', '/', $display), '/');
 
         return $display === '' ? basename($absolute) : $display;
+    }
+
+    /**
+     * The name one file of a directory tree gets inside the archive: the
+     * directory's own relative path when it sits under the application root,
+     * its folder name otherwise.
+     */
+    private function directoryEntryName(string $root, string $filePath): string
+    {
+        $display = $this->paths->display($root);
+
+        $prefix = $this->paths->isAbsolute($display)
+            ? basename($root)
+            : ltrim(str_replace('\\', '/', $display), '/');
+
+        $root = rtrim(str_replace('\\', '/', $root), '/');
+        $relative = ltrim(substr(str_replace('\\', '/', $filePath), strlen($root)), '/');
+
+        return $prefix === '' ? $relative : $prefix.'/'.$relative;
     }
 
     private function isSafeEntry(string $name): bool

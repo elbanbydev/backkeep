@@ -22,8 +22,7 @@ final class RunBackupJob implements ShouldQueue
     public function __construct(
         public readonly BackupType $type = BackupType::Full,
         public readonly ?string $environment = null,
-    ) {
-    }
+    ) {}
 
     public function handle(BackupRunner $runner): void
     {

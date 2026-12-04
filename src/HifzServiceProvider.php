@@ -24,7 +24,7 @@ final class HifzServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__ . '/../config/hifz.php', 'hifz');
+        $this->mergeConfigFrom(__DIR__.'/../config/hifz.php', 'hifz');
 
         $this->app->singleton(
             PathResolver::class,
@@ -39,15 +39,15 @@ final class HifzServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
 
         if ($this->app->runningInConsole()) {
             $this->publishes([
-                __DIR__ . '/../config/hifz.php' => config_path('hifz.php'),
+                __DIR__.'/../config/hifz.php' => config_path('hifz.php'),
             ], 'hifz-config');
 
             $this->publishes([
-                __DIR__ . '/../database/migrations' => database_path('migrations'),
+                __DIR__.'/../database/migrations' => database_path('migrations'),
             ], 'hifz-migrations');
 
             $this->commands([
@@ -77,7 +77,7 @@ final class HifzServiceProvider extends ServiceProvider
 
         Route::middleware(is_array($middleware) ? $middleware : ['web', 'signed'])
             ->prefix($prefix)
-            ->group(__DIR__ . '/../routes/hifz.php');
+            ->group(__DIR__.'/../routes/hifz.php');
     }
 
     private function registerSchedule(): void

@@ -44,8 +44,7 @@ final class HifzManager
         private readonly Archiver $archiver,
         private readonly Dispatcher $bus,
         private readonly Application $app,
-    ) {
-    }
+    ) {}
 
     public function run(BackupType|string $type = BackupType::Full, ?string $environment = null): Backup
     {
@@ -61,8 +60,7 @@ final class HifzManager
     }
 
     /**
-     * @param array{type?:string, status?:string, environment?:string} $filters
-     *
+     * @param  array<string, string|null>  $filters
      * @return Collection<int, Backup>
      */
     public function backups(array $filters = [], int $limit = 20): Collection
@@ -128,7 +126,7 @@ final class HifzManager
 
         event(new RestoreStarted($backup));
 
-        $workDirectory = rtrim(sys_get_temp_dir(), '/') . '/hifz-restore-' . bin2hex(random_bytes(6));
+        $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-restore-'.bin2hex(random_bytes(6));
 
         if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
             throw new RestoreFailedException(sprintf('Could not create the working directory [%s].', $workDirectory));
@@ -140,11 +138,11 @@ final class HifzManager
 
         try {
             $local = $this->pullArtifact($backup, $workDirectory);
-            $steps[] = 'Copied the backup down from ' . ($backup->destination ?? 'the primary destination') . '.';
+            $steps[] = 'Copied the backup down from '.($backup->destination ?? 'the primary destination').'.';
 
             if (str_ends_with($local, '.enc')) {
                 $key = (string) $this->config->get('hifz.archive.encryption.key', '');
-                $decrypted = $local . '.plain';
+                $decrypted = $local.'.plain';
                 (new Encrypter($key))->decrypt($local, $decrypted);
                 @unlink($local);
                 $local = $decrypted;
@@ -155,7 +153,7 @@ final class HifzManager
             $sqlPath = null;
 
             if ($this->isZip($local)) {
-                $extractedDirectory = $workDirectory . '/extracted';
+                $extractedDirectory = $workDirectory.'/extracted';
 
                 if (! @mkdir($extractedDirectory, 0775, true) && ! is_dir($extractedDirectory)) {
                     throw new RestoreFailedException('Could not create the extraction directory.');
@@ -269,7 +267,7 @@ final class HifzManager
             $items[] = [
                 'label' => 'Local backup folder',
                 'ok' => $writable,
-                'detail' => $localPath . ($writable ? ' (writable)' : ' (not writable)'),
+                'detail' => $localPath.($writable ? ' (writable)' : ' (not writable)'),
             ];
         }
 
@@ -330,7 +328,7 @@ final class HifzManager
             throw new HifzException('No destination is configured, so the backup cannot be read back.');
         }
 
-        $target = $workDirectory . '/' . $fileName;
+        $target = $workDirectory.'/'.$fileName;
         $destination->copyTo($fileName, $target);
 
         return $target;

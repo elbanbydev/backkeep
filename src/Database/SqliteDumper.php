@@ -18,8 +18,7 @@ final class SqliteDumper implements DatabaseDumper
     public function __construct(
         private readonly PDO $pdo,
         private readonly string $databasePath,
-    ) {
-    }
+    ) {}
 
     public function dump(string $targetPath): int
     {
@@ -28,7 +27,7 @@ final class SqliteDumper implements DatabaseDumper
         }
 
         try {
-            $this->pdo->exec('VACUUM INTO ' . $this->pdo->quote($targetPath));
+            $this->pdo->exec('VACUUM INTO '.$this->pdo->quote($targetPath));
 
             return 1;
         } catch (PDOException) {

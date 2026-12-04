@@ -12,8 +12,7 @@ final class LocalDestination implements Destination
     public function __construct(
         private readonly string $path,
         private readonly ?string $secondaryPath = null,
-    ) {
-    }
+    ) {}
 
     public function name(): string
     {
@@ -22,13 +21,13 @@ final class LocalDestination implements Destination
 
     public function put(string $localPath, string $remoteName): string
     {
-        $target = $this->path . DIRECTORY_SEPARATOR . $remoteName;
+        $target = $this->path.DIRECTORY_SEPARATOR.$remoteName;
         $this->ensureDirectory($this->path);
         $this->copy($localPath, $target);
 
         if ($this->secondaryPath !== null && $this->secondaryPath !== '') {
             $this->ensureDirectory($this->secondaryPath);
-            $this->copy($target, $this->secondaryPath . DIRECTORY_SEPARATOR . $remoteName);
+            $this->copy($target, $this->secondaryPath.DIRECTORY_SEPARATOR.$remoteName);
         }
 
         return $target;
@@ -36,7 +35,7 @@ final class LocalDestination implements Destination
 
     public function delete(string $remoteName): bool
     {
-        $target = $this->path . DIRECTORY_SEPARATOR . $remoteName;
+        $target = $this->path.DIRECTORY_SEPARATOR.$remoteName;
         $deleted = true;
 
         if (is_file($target)) {
@@ -44,7 +43,7 @@ final class LocalDestination implements Destination
         }
 
         if ($this->secondaryPath !== null && $this->secondaryPath !== '') {
-            $secondary = $this->secondaryPath . DIRECTORY_SEPARATOR . $remoteName;
+            $secondary = $this->secondaryPath.DIRECTORY_SEPARATOR.$remoteName;
             if (is_file($secondary)) {
                 $deleted = @unlink($secondary) && $deleted;
             }
@@ -55,12 +54,12 @@ final class LocalDestination implements Destination
 
     public function exists(string $remoteName): bool
     {
-        return is_file($this->path . DIRECTORY_SEPARATOR . $remoteName);
+        return is_file($this->path.DIRECTORY_SEPARATOR.$remoteName);
     }
 
     public function size(string $remoteName): ?int
     {
-        $target = $this->path . DIRECTORY_SEPARATOR . $remoteName;
+        $target = $this->path.DIRECTORY_SEPARATOR.$remoteName;
         $size = is_file($target) ? filesize($target) : false;
 
         return $size === false ? null : $size;
@@ -68,10 +67,10 @@ final class LocalDestination implements Destination
 
     public function location(string $remoteName): string
     {
-        $location = $this->path . DIRECTORY_SEPARATOR . $remoteName;
+        $location = $this->path.DIRECTORY_SEPARATOR.$remoteName;
 
         if ($this->secondaryPath !== null && $this->secondaryPath !== '') {
-            $location .= ' (+ copy in ' . $this->secondaryPath . ')';
+            $location .= ' (+ copy in '.$this->secondaryPath.')';
         }
 
         return $location;
@@ -79,7 +78,7 @@ final class LocalDestination implements Destination
 
     public function copyTo(string $remoteName, string $targetPath): void
     {
-        $source = $this->path . DIRECTORY_SEPARATOR . $remoteName;
+        $source = $this->path.DIRECTORY_SEPARATOR.$remoteName;
 
         if (! is_file($source)) {
             throw new DestinationException(sprintf('The backup [%s] is not in [%s].', $remoteName, $this->path));

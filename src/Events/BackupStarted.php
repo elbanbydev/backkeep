@@ -8,7 +8,5 @@ use Hifz\Models\Backup;
 
 final class BackupStarted
 {
-    public function __construct(public readonly Backup $backup)
-    {
-    }
+    public function __construct(public readonly Backup $backup) {}
 }

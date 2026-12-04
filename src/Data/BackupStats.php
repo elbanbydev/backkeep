@@ -13,8 +13,7 @@ final class BackupStats
         public readonly int $totalSize,
         public readonly int $averageSize,
         public readonly int $averageDurationMs,
-    ) {
-    }
+    ) {}
 
     /**
      * @return array{total:int, completed:int, failed:int, total_size:int, average_size:int, average_duration_ms:int}

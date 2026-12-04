@@ -26,7 +26,15 @@ it('takes a database backup and stores the file', function (): void {
         ->and($backup->size)->toBeGreaterThan(0)
         ->and($backup->logs()->count())->toBeGreaterThan(1);
 
-    expect((string) file_get_contents((string) $backup->path))->toContain('first note');
+    // The default archive is a zip with clean entry names: the dump sits at the
+    // root of the archive, not under the temporary folder it was written to.
+    $zip = new ZipArchive;
+    expect($zip->open((string) $backup->path))->toBeTrue();
+
+    $sql = $zip->getFromName('database.sql');
+    $zip->close();
+
+    expect($sql)->toBeString()->toContain('first note');
 });
 
 it('writes a plain sql file when compression is off', function (): void {
@@ -39,8 +47,14 @@ it('writes a plain sql file when compression is off', function (): void {
 });
 
 it('records a failure instead of throwing when the database is unreachable', function (): void {
-    config()->set('database.connections.testing.database', '/nonexistent/folder/db.sqlite');
-    DB::purge('testing');
+    // A connection of its own: breaking the application connection would make
+    // it impossible to even write down the failed backup.
+    config()->set('database.connections.broken', [
+        'driver' => 'sqlite',
+        'database' => '/nonexistent/folder/db.sqlite',
+        'prefix' => '',
+    ]);
+    config()->set('hifz.database.connection', 'broken');
 
     $backup = Hifz::run('database');
 

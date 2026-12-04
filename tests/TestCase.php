@@ -5,29 +5,35 @@ declare(strict_types=1);
 namespace Hifz\Tests;
 
 use Hifz\HifzServiceProvider;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Orchestra\Testbench\TestCase as OrchestraTestCase;
 
 abstract class TestCase extends OrchestraTestCase
 {
-    use RefreshDatabase;
+    // Migrations rather than a wrapping transaction: a backup reads the
+    // database as another process would, and it cannot see data that is still
+    // inside an open test transaction.
+    use DatabaseMigrations;
 
     protected string $databaseFile = '';
 
     protected string $backupDirectory = '';
 
     /**
-     * @param \Illuminate\Foundation\Application $app
+     * @param  Application  $app
      */
     protected function defineEnvironment($app): void
     {
-        $suffix = bin2hex(random_bytes(6));
+        if ($this->databaseFile === '') {
+            $suffix = bin2hex(random_bytes(6));
 
-        $this->databaseFile = sys_get_temp_dir() . '/hifz-test-' . $suffix . '.sqlite';
-        $this->backupDirectory = sys_get_temp_dir() . '/hifz-backups-' . $suffix;
+            $this->databaseFile = sys_get_temp_dir().'/hifz-test-'.$suffix.'.sqlite';
+            $this->backupDirectory = sys_get_temp_dir().'/hifz-backups-'.$suffix;
 
-        if (! is_file($this->databaseFile)) {
-            touch($this->databaseFile);
+            if (! is_file($this->databaseFile)) {
+                touch($this->databaseFile);
+            }
         }
 
         $app['config']->set('database.default', 'testing');
@@ -46,8 +52,7 @@ abstract class TestCase extends OrchestraTestCase
     }
 
     /**
-     * @param \Illuminate\Foundation\Application $app
-     *
+     * @param  Application  $app
      * @return array<int, class-string>
      */
     protected function getPackageProviders($app): array
@@ -57,18 +62,20 @@ abstract class TestCase extends OrchestraTestCase
 
     protected function defineDatabaseMigrations(): void
     {
-        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
     }
 
     protected function tearDown(): void
     {
+        // The framework rolls the schema back on the very database file this
+        // test used, so the file has to outlive that call.
+        parent::tearDown();
+
         if ($this->databaseFile !== '' && is_file($this->databaseFile)) {
             @unlink($this->databaseFile);
         }
 
         $this->removeDirectory($this->backupDirectory);
-
-        parent::tearDown();
     }
 
     protected function removeDirectory(string $directory): void

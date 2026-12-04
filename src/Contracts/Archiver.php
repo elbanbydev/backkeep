@@ -9,9 +9,8 @@ use Hifz\Exceptions\BackupFailedException;
 interface Archiver
 {
     /**
-     * @param list<string> $paths absolute file or directory paths
-     * @param list<string> $exclude path segments that disqualify a file
-     *
+     * @param  list<string>  $paths  absolute file or directory paths
+     * @param  list<string>  $exclude  path segments that disqualify a file
      * @return array{files:int,entries:int} what went in
      *
      * @throws BackupFailedException

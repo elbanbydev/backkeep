@@ -35,7 +35,7 @@ final class Encrypter
             );
         }
 
-        $this->key = hash('sha256', 'hifz-encryption:' . $key, true);
+        $this->key = hash('sha256', 'hifz-encryption:'.$key, true);
     }
 
     public function isEncrypted(string $path): bool
@@ -71,7 +71,7 @@ final class Encrypter
         }
 
         $base = random_bytes(8);
-        fwrite($out, self::MAGIC . $base);
+        fwrite($out, self::MAGIC.$base);
 
         $index = 0;
 
@@ -87,7 +87,7 @@ final class Encrypter
                     break;
                 }
 
-                $nonce = $base . pack('N', $index);
+                $nonce = $base.pack('N', $index);
                 $tag = '';
 
                 $cipher = openssl_encrypt(
@@ -105,7 +105,7 @@ final class Encrypter
                     throw new HifzException('Encryption failed for a chunk of the backup.');
                 }
 
-                fwrite($out, pack('N', strlen($cipher)) . $nonce . $cipher . $tag);
+                fwrite($out, pack('N', strlen($cipher)).$nonce.$cipher.$tag);
                 $index++;
             }
         } finally {
@@ -156,7 +156,7 @@ final class Encrypter
                 $cipher = $length > 0 ? $this->readExact($in, $length) : '';
                 $tag = $this->readExact($in, self::TAG_LENGTH);
 
-                if ($nonce !== $base . pack('N', $index)) {
+                if ($nonce !== $base.pack('N', $index)) {
                     throw new HifzException('The encrypted backup is out of order or was edited.');
                 }
 
@@ -185,14 +185,20 @@ final class Encrypter
     }
 
     /**
-     * @param resource $handle
+     * @param  resource  $handle
      */
     private function readExact($handle, int $length): string
     {
         $buffer = '';
 
         while (strlen($buffer) < $length) {
-            $read = fread($handle, $length - strlen($buffer));
+            $remaining = $length - strlen($buffer);
+
+            if ($remaining < 1) {
+                break;
+            }
+
+            $read = fread($handle, $remaining);
 
             if ($read === false || $read === '') {
                 throw new HifzException('The encrypted backup is truncated.');

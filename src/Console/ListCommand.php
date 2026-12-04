@@ -20,9 +20,9 @@ final class ListCommand extends Command
     public function handle(HifzManager $hifz): int
     {
         $filters = [
-            'type' => (string) $this->option('type'),
-            'status' => (string) $this->option('status'),
-            'environment' => (string) $this->option('environment'),
+            'type' => $this->stringOption('type'),
+            'status' => $this->stringOption('status'),
+            'environment' => $this->stringOption('environment'),
         ];
 
         $backups = $hifz->backups($filters, (int) $this->option('limit'));
@@ -50,5 +50,16 @@ final class ListCommand extends Command
         $this->table(['ID', 'Name', 'Type', 'Status', 'Size', 'Environment', 'Created'], $rows);
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Console options are mixed: an array when the flag is repeated. Anything
+     * that is not a non-empty string means the filter was not given.
+     */
+    private function stringOption(string $name): ?string
+    {
+        $value = $this->option($name);
+
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
     }
 }

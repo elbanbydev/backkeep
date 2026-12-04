@@ -20,8 +20,7 @@ final class Notifier
     public function __construct(
         private readonly Repository $config,
         private readonly Mailer $mailer,
-    ) {
-    }
+    ) {}
 
     public function completed(Backup $backup): void
     {
@@ -32,13 +31,13 @@ final class Notifier
         $lines = [
             'Hifz finished a backup.',
             '',
-            'Name: ' . $backup->name,
-            'Type: ' . $backup->type->value,
-            'Environment: ' . ($backup->environment ?? 'unknown'),
-            'Size: ' . $backup->humanSize(),
-            'Took: ' . $backup->humanDuration(),
-            'Stored on: ' . ($backup->destination ?? 'unknown'),
-            'Location: ' . ($backup->path ?? 'unknown'),
+            'Name: '.$backup->name,
+            'Type: '.$backup->type->value,
+            'Environment: '.($backup->environment ?? 'unknown'),
+            'Size: '.$backup->humanSize(),
+            'Took: '.$backup->humanDuration(),
+            'Stored on: '.($backup->destination ?? 'unknown'),
+            'Location: '.($backup->path ?? 'unknown'),
         ];
 
         if ((bool) $this->config->get('hifz.notifications.mail.include_download_links', true)) {
@@ -53,7 +52,7 @@ final class Notifier
             }
         }
 
-        $this->send('Hifz: backup ' . $backup->name . ' succeeded', implode("\n", $lines));
+        $this->send('Hifz: backup '.$backup->name.' succeeded', implode("\n", $lines));
     }
 
     public function failed(Backup $backup): void
@@ -65,17 +64,17 @@ final class Notifier
         $lines = [
             'Hifz could not finish a backup.',
             '',
-            'Name: ' . $backup->name,
-            'Type: ' . $backup->type->value,
-            'Environment: ' . ($backup->environment ?? 'unknown'),
-            'Error: ' . ($backup->error ?? 'no error message was recorded'),
+            'Name: '.$backup->name,
+            'Type: '.$backup->type->value,
+            'Environment: '.($backup->environment ?? 'unknown'),
+            'Error: '.($backup->error ?? 'no error message was recorded'),
         ];
 
-        $this->send('Hifz: backup ' . $backup->name . ' failed', implode("\n", $lines));
+        $this->send('Hifz: backup '.$backup->name.' failed', implode("\n", $lines));
     }
 
     /**
-     * @param list<string> $recipients
+     * @param  list<string>  $recipients
      */
     public function test(array $recipients = []): bool
     {
@@ -149,7 +148,7 @@ final class Notifier
     }
 
     /**
-     * @param list<string>|null $to
+     * @param  list<string>|null  $to
      */
     private function send(string $subject, string $body, ?array $to = null): void
     {

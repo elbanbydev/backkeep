@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hifz\Facades;
 
+use Hifz\HifzManager;
 use Illuminate\Support\Facades\Facade;
 
 /**
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Hifz\Data\SystemCheck check()
  * @method static array<string, \Hifz\Contracts\Destination> destinations()
  *
- * @see \Hifz\HifzManager
+ * @see HifzManager
  */
 final class Hifz extends Facade
 {

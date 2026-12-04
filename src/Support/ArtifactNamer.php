@@ -16,16 +16,25 @@ final class ArtifactNamer
     /**
      * @return array{name:string, file:string, extension:string}
      */
-    public static function for(BackupType $type, \DateTimeInterface $at, bool $compressed, bool $encrypted): array
-    {
+    public static function for(
+        BackupType $type,
+        \DateTimeInterface $at,
+        bool $compressed,
+        bool $encrypted,
+        ?string $suffix = null,
+    ): array {
         $name = sprintf('%s_backup_%s', $type->value, $at->format('Y-m-d_H-i-s'));
+
+        if ($suffix !== null && $suffix !== '') {
+            $name .= '_'.$suffix;
+        }
 
         $extension = match (true) {
             $type === BackupType::Database && ! $compressed => 'sql',
             default => 'zip',
         };
 
-        $file = $name . '.' . $extension;
+        $file = $name.'.'.$extension;
 
         if ($encrypted) {
             $file .= '.enc';

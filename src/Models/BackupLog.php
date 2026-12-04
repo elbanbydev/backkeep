@@ -6,6 +6,7 @@ namespace Hifz\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * One line of a backup's operation log: which step ran, and what happened.
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $level
  * @property string $message
  * @property array<string, mixed>|null $context
- * @property \Illuminate\Support\Carbon|null $created_at
+ * @property Carbon|null $created_at
  */
 class BackupLog extends Model
 {

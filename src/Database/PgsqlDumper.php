@@ -21,7 +21,7 @@ use Hifz\Support\ProcessRunner;
 final class PgsqlDumper implements DatabaseDumper
 {
     /**
-     * @param array{host:string, port:string, database:string, username:string, password:string} $connection
+     * @param  array{host:string, port:string, database:string, username:string, password:string}  $connection
      */
     public function __construct(
         private readonly array $connection,
@@ -29,8 +29,7 @@ final class PgsqlDumper implements DatabaseDumper
         private readonly ?string $restoreBinary = null,
         private readonly int $timeout = 600,
         private readonly ?ProcessRunner $runner = null,
-    ) {
-    }
+    ) {}
 
     public function dump(string $targetPath): int
     {
@@ -63,7 +62,7 @@ final class PgsqlDumper implements DatabaseDumper
     }
 
     /**
-     * @param list<string> $arguments
+     * @param  list<string>  $arguments
      */
     private function run(string $binary, array $arguments): void
     {

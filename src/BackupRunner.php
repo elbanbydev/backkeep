@@ -40,8 +40,7 @@ final class BackupRunner
         private readonly PathResolver $paths,
         private readonly Retention $retention,
         private readonly Notifier $notifier,
-    ) {
-    }
+    ) {}
 
     public function run(BackupType $type, ?string $environment = null): Backup
     {
@@ -55,7 +54,7 @@ final class BackupRunner
 
         $startedAt = now();
         $startedMicro = microtime(true);
-        $artifact = ArtifactNamer::for($type, $startedAt, $compressed, $encrypted);
+        $artifact = $this->nameArtifact($type, $startedAt, $compressed, $encrypted);
 
         $backup = Backup::query()->create([
             'name' => $artifact['name'],
@@ -128,6 +127,29 @@ final class BackupRunner
     }
 
     /**
+     * Names are unique in the table, and two backups can start inside the
+     * same second, so a taken name gets a counter until it is free.
+     *
+     * @return array{name:string, file:string, extension:string}
+     */
+    private function nameArtifact(
+        BackupType $type,
+        \DateTimeInterface $startedAt,
+        bool $compressed,
+        bool $encrypted,
+    ): array {
+        $artifact = ArtifactNamer::for($type, $startedAt, $compressed, $encrypted);
+        $counter = 2;
+
+        while (Backup::query()->where('name', $artifact['name'])->exists()) {
+            $artifact = ArtifactNamer::for($type, $startedAt, $compressed, $encrypted, (string) $counter);
+            $counter++;
+        }
+
+        return $artifact;
+    }
+
+    /**
      * Build the file that will be stored and return its local path.
      */
     private function buildArtifact(
@@ -137,11 +159,11 @@ final class BackupRunner
         string $plainName,
         bool $encrypted,
     ): string {
-        $plainPath = $workDirectory . '/' . $plainName;
+        $plainPath = $workDirectory.'/'.$plainName;
         $sources = [];
 
         if ($type->includesDatabase()) {
-            $dumpPath = $workDirectory . '/database.sql';
+            $dumpPath = $workDirectory.'/database.sql';
             $statements = $this->dumpers->make()->dump($dumpPath);
 
             $this->log($backup, 'database', 'info', sprintf('Database dumped: %d statements.', $statements), [
@@ -185,7 +207,7 @@ final class BackupRunner
             return $plainPath;
         }
 
-        $encryptedPath = $plainPath . '.enc';
+        $encryptedPath = $plainPath.'.enc';
         $key = (string) $this->config->get('hifz.archive.encryption.key', '');
 
         (new Encrypter($key))->encrypt($plainPath, $encryptedPath);
@@ -224,11 +246,11 @@ final class BackupRunner
                     $primaryLocation = $location;
                 }
 
-                $this->log($backup, 'store:' . $name, 'info', 'Stored on ' . $destination->name() . ': ' . $destination->location($remoteName));
+                $this->log($backup, 'store:'.$name, 'info', 'Stored on '.$destination->name().': '.$destination->location($remoteName));
             } catch (\Throwable $exception) {
                 $failures[$name] = $exception->getMessage();
 
-                $this->log($backup, 'store:' . $name, 'error', sprintf(
+                $this->log($backup, 'store:'.$name, 'error', sprintf(
                     'Could not store on %s: %s',
                     $destination->name(),
                     $exception->getMessage(),
@@ -238,7 +260,7 @@ final class BackupRunner
 
         if ($primaryName === null || $primaryLocation === null) {
             throw new DestinationException(
-                'Every destination refused the backup: ' . implode('; ', $failures),
+                'Every destination refused the backup: '.implode('; ', $failures),
             );
         }
 
@@ -353,7 +375,7 @@ final class BackupRunner
     {
         $base = $this->config->get('hifz.archive.temporary_path');
         $base = is_string($base) && trim($base) !== '' ? trim($base) : sys_get_temp_dir();
-        $directory = rtrim($base, '/') . '/hifz-' . bin2hex(random_bytes(6));
+        $directory = rtrim($base, '/').'/hifz-'.bin2hex(random_bytes(6));
 
         if (! @mkdir($directory, 0775, true) && ! is_dir($directory)) {
             throw new HifzException(sprintf('Could not create the working directory [%s].', $directory));
@@ -389,7 +411,7 @@ final class BackupRunner
     }
 
     /**
-     * @param array<string, mixed> $context
+     * @param  array<string, mixed>  $context
      */
     private function log(Backup $backup, string $step, string $level, string $message, array $context = []): void
     {

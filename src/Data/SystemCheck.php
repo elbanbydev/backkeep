@@ -10,11 +10,9 @@ namespace Hifz\Data;
 final class SystemCheck
 {
     /**
-     * @param list<array{label:string, ok:bool, detail:string}> $items
+     * @param  list<array{label:string, ok:bool, detail:string}>  $items
      */
-    public function __construct(public readonly array $items)
-    {
-    }
+    public function __construct(public readonly array $items) {}
 
     public function ok(): bool
     {

@@ -15,8 +15,7 @@ final class DestinationResolver
     public function __construct(
         private readonly Repository $config,
         private readonly FilesystemManager $filesystems,
-    ) {
-    }
+    ) {}
 
     /**
      * Every destination enabled in the configuration, primary first.
@@ -67,10 +66,6 @@ final class DestinationResolver
 
         $primary = reset($all);
 
-        if (! $primary instanceof Destination) {
-            throw new DestinationException('No backup destination is enabled.');
-        }
-
         return $primary;
     }
 
@@ -79,13 +74,13 @@ final class DestinationResolver
      */
     private function section(string $key): array
     {
-        $value = $this->config->get('hifz.destinations.' . $key, []);
+        $value = $this->config->get('hifz.destinations.'.$key, []);
 
         return is_array($value) ? $value : [];
     }
 
     /**
-     * @param array<string, mixed> $config
+     * @param  array<string, mixed>  $config
      */
     private function ftp(array $config): Destination
     {

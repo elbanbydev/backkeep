@@ -19,8 +19,10 @@ final class RunCommand extends Command
 
     public function handle(HifzManager $hifz): int
     {
+        $input = $this->argument('type');
+
         try {
-            $type = BackupType::fromInput((string) $this->argument('type'));
+            $type = BackupType::fromInput(is_string($input) ? $input : 'full');
         } catch (\InvalidArgumentException $exception) {
             $this->error($exception->getMessage());
 

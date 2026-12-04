@@ -19,8 +19,7 @@ final class DumperFactory
         private readonly DatabaseManager $database,
         private readonly Repository $config,
         private readonly ProcessRunner $runner,
-    ) {
-    }
+    ) {}
 
     public function make(): DatabaseDumper
     {

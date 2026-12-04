@@ -12,9 +12,9 @@ it('puts the database dump and the files in one archive', function (): void {
         $table->string('name');
     });
 
-    $directory = sys_get_temp_dir() . '/hifz-full-' . bin2hex(random_bytes(6));
+    $directory = sys_get_temp_dir().'/hifz-full-'.bin2hex(random_bytes(6));
     mkdir($directory, 0775, true);
-    file_put_contents($directory . '/document.txt', 'a document');
+    file_put_contents($directory.'/document.txt', 'a document');
 
     config()->set('hifz.files.include', [$directory]);
 

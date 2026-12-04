@@ -13,9 +13,7 @@ namespace Hifz\Support;
  */
 final class PathResolver
 {
-    public function __construct(private readonly string $basePath)
-    {
-    }
+    public function __construct(private readonly string $basePath) {}
 
     public function absolute(string $path): string
     {
@@ -29,7 +27,7 @@ final class PathResolver
             return rtrim(str_replace('\\', '/', $path), '/');
         }
 
-        return rtrim($this->basePath, '/') . '/' . trim(str_replace('\\', '/', $path), '/');
+        return rtrim($this->basePath, '/').'/'.trim(str_replace('\\', '/', $path), '/');
     }
 
     public function isAbsolute(string $path): bool
@@ -47,7 +45,7 @@ final class PathResolver
      */
     public function display(string $absolute): string
     {
-        $base = rtrim($this->basePath, '/') . '/';
+        $base = rtrim($this->basePath, '/').'/';
 
         return str_starts_with($absolute, $base)
             ? substr($absolute, strlen($base))

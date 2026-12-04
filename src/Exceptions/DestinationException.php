@@ -4,6 +4,4 @@ declare(strict_types=1);
 
 namespace Hifz\Exceptions;
 
-class DestinationException extends HifzException
-{
-}
+class DestinationException extends HifzException {}

@@ -20,8 +20,10 @@ final class RestoreCommand extends Command
 
     public function handle(HifzManager $hifz): int
     {
+        $input = $this->option('type');
+
         try {
-            $type = RestoreType::fromInput((string) $this->option('type'));
+            $type = RestoreType::fromInput(is_string($input) ? $input : 'full');
         } catch (\InvalidArgumentException $exception) {
             $this->error($exception->getMessage());
 
@@ -43,7 +45,7 @@ final class RestoreCommand extends Command
         }
 
         foreach ($result->steps as $step) {
-            $this->line(' - ' . $step);
+            $this->line(' - '.$step);
         }
 
         $this->info(sprintf('Backup %d restored (%s).', $result->backupId, $result->type->value));

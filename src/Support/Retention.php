@@ -18,9 +18,7 @@ use Illuminate\Database\Eloquent\Collection;
  */
 final class Retention
 {
-    public function __construct(private readonly Repository $config)
-    {
-    }
+    public function __construct(private readonly Repository $config) {}
 
     /**
      * @return Collection<int, Backup>

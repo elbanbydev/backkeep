@@ -9,6 +9,7 @@ use Hifz\Enums\BackupType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * One backup run and everything known about it.
@@ -24,10 +25,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $size
  * @property int|null $duration_ms
  * @property string|null $error
- * @property \Illuminate\Support\Carbon|null $started_at
- * @property \Illuminate\Support\Carbon|null $finished_at
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property Carbon|null $started_at
+ * @property Carbon|null $finished_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class Backup extends Model
 {
@@ -99,8 +100,7 @@ class Backup extends Model
     }
 
     /**
-     * @param Builder<Backup> $query
-     *
+     * @param  Builder<Backup>  $query
      * @return Builder<Backup>
      */
     public function scopeOfType(Builder $query, BackupType|string $type): Builder
@@ -109,8 +109,7 @@ class Backup extends Model
     }
 
     /**
-     * @param Builder<Backup> $query
-     *
+     * @param  Builder<Backup>  $query
      * @return Builder<Backup>
      */
     public function scopeOfStatus(Builder $query, BackupStatus|string $status): Builder
@@ -119,8 +118,7 @@ class Backup extends Model
     }
 
     /**
-     * @param Builder<Backup> $query
-     *
+     * @param  Builder<Backup>  $query
      * @return Builder<Backup>
      */
     public function scopeOfEnvironment(Builder $query, string $environment): Builder

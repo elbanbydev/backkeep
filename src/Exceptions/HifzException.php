@@ -6,6 +6,4 @@ namespace Hifz\Exceptions;
 
 use RuntimeException;
 
-class HifzException extends RuntimeException
-{
-}
+class HifzException extends RuntimeException {}

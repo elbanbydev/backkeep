@@ -16,8 +16,8 @@ use Hifz\Exceptions\HifzException;
 final class ProcessRunner
 {
     /**
-     * @param list<string> $command
-     * @param array<string, string> $env extra environment variables for this run only
+     * @param  list<string>  $command
+     * @param  array<string, string>  $env  extra environment variables for this run only
      */
     public function run(array $command, array $env = [], int $timeoutSeconds = 600): string
     {
@@ -30,7 +30,7 @@ final class ProcessRunner
 
         foreach ($env as $name => $value) {
             $restore[$name] = getenv($name);
-            putenv($name . '=' . $value);
+            putenv($name.'='.$value);
         }
 
         $process = @proc_open($command, $descriptors, $pipes);
@@ -90,12 +90,12 @@ final class ProcessRunner
     }
 
     /**
-     * @param array<string, string|false> $restore
+     * @param  array<string, string|false>  $restore
      */
     private function restoreEnv(array $restore): void
     {
         foreach ($restore as $name => $value) {
-            putenv($value === false ? $name : $name . '=' . $value);
+            putenv($value === false ? $name : $name.'='.$value);
         }
     }
 }

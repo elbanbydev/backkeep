@@ -9,7 +9,7 @@ use Hifz\Enums\RestoreType;
 final class RestoreResult
 {
     /**
-     * @param list<string> $steps
+     * @param  list<string>  $steps
      */
     public function __construct(
         public readonly int $backupId,
@@ -17,6 +17,5 @@ final class RestoreResult
         public readonly array $steps,
         public readonly int $statements = 0,
         public readonly int $files = 0,
-    ) {
-    }
+    ) {}
 }

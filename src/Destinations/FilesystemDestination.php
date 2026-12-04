@@ -20,8 +20,7 @@ final class FilesystemDestination implements Destination
         private readonly string $directory,
         private readonly string $label = 'disk',
         private readonly int $temporaryUrlMinutes = 0,
-    ) {
-    }
+    ) {}
 
     public function name(): string
     {
@@ -72,7 +71,7 @@ final class FilesystemDestination implements Destination
 
     public function location(string $remoteName): string
     {
-        return $this->diskName . ':' . $this->remotePath($remoteName);
+        return $this->diskName.':'.$this->remotePath($remoteName);
     }
 
     public function copyTo(string $remoteName, string $targetPath): void
@@ -123,7 +122,7 @@ final class FilesystemDestination implements Destination
     {
         $directory = trim($this->directory, '/');
 
-        return $directory === '' ? $remoteName : $directory . '/' . $remoteName;
+        return $directory === '' ? $remoteName : $directory.'/'.$remoteName;
     }
 
     private function disk(): Filesystem

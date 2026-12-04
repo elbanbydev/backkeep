@@ -12,7 +12,7 @@ use Hifz\Exceptions\RestoreFailedException;
 final class FileTree
 {
     /**
-     * @param list<string> $skip file names to leave behind (the SQL dump, usually)
+     * @param  list<string>  $skip  file names to leave behind (the SQL dump, usually)
      */
     public static function copy(string $from, string $to, array $skip = []): int
     {
@@ -37,7 +37,7 @@ final class FileTree
             }
 
             $relative = ltrim(substr($item->getPathname(), strlen($from)), '/');
-            $target = rtrim($to, '/') . '/' . $relative;
+            $target = rtrim($to, '/').'/'.$relative;
 
             if ($item->isDir()) {
                 if (! is_dir($target) && ! @mkdir($target, 0775, true) && ! is_dir($target)) {

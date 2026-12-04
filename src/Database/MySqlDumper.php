@@ -19,14 +19,13 @@ use PDO;
 final class MySqlDumper implements DatabaseDumper
 {
     /**
-     * @param list<string> $excludeTables
+     * @param  list<string>  $excludeTables
      */
     public function __construct(
         private readonly PDO $pdo,
         private readonly int $chunk = 500,
         private readonly array $excludeTables = [],
-    ) {
-    }
+    ) {}
 
     public function dump(string $targetPath): int
     {
@@ -40,12 +39,12 @@ final class MySqlDumper implements DatabaseDumper
         $unbuffered = $this->useUnbufferedQueries();
 
         try {
-            $this->write($handle, "-- Hifz database backup\n-- Taken: " . date('c') . "\n\n");
+            $this->write($handle, "-- Hifz database backup\n-- Taken: ".date('c')."\n\n");
             $this->write($handle, "SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\nSET UNIQUE_CHECKS=0;\n\n");
 
             foreach ($this->tables() as $table) {
-                $this->write($handle, 'DROP TABLE IF EXISTS ' . $this->quoteIdentifier($table) . ";\n");
-                $this->write($handle, $this->createStatement($table) . ";\n\n");
+                $this->write($handle, 'DROP TABLE IF EXISTS '.$this->quoteIdentifier($table).";\n");
+                $this->write($handle, $this->createStatement($table).";\n\n");
                 $statements += 2;
 
                 $statements += $this->writeRows($handle, $table);
@@ -130,7 +129,7 @@ final class MySqlDumper implements DatabaseDumper
 
     private function createStatement(string $table): string
     {
-        $statement = $this->pdo->query('SHOW CREATE TABLE ' . $this->quoteIdentifier($table));
+        $statement = $this->pdo->query('SHOW CREATE TABLE '.$this->quoteIdentifier($table));
 
         if ($statement === false) {
             throw new BackupFailedException(sprintf('Could not read the schema of [%s].', $table));
@@ -146,11 +145,11 @@ final class MySqlDumper implements DatabaseDumper
     }
 
     /**
-     * @param resource $handle
+     * @param  resource  $handle
      */
     private function writeRows($handle, string $table): int
     {
-        $statement = $this->pdo->query('SELECT * FROM ' . $this->quoteIdentifier($table));
+        $statement = $this->pdo->query('SELECT * FROM '.$this->quoteIdentifier($table));
 
         if ($statement === false) {
             throw new BackupFailedException(sprintf('Could not read the rows of [%s].', $table));
@@ -171,7 +170,7 @@ final class MySqlDumper implements DatabaseDumper
                 $values[] = $this->value($value);
             }
 
-            $rows[] = '(' . implode(', ', $values) . ')';
+            $rows[] = '('.implode(', ', $values).')';
 
             if (count($rows) >= $this->chunk) {
                 $this->writeInsert($handle, $table, $columns, $rows);
@@ -180,7 +179,7 @@ final class MySqlDumper implements DatabaseDumper
             }
         }
 
-        if ($rows !== [] && $columns !== null) {
+        if ($rows !== []) {
             $this->writeInsert($handle, $table, $columns, $rows);
             $statements++;
         }
@@ -189,9 +188,9 @@ final class MySqlDumper implements DatabaseDumper
     }
 
     /**
-     * @param resource $handle
-     * @param list<string> $columns
-     * @param list<string> $rows
+     * @param  resource  $handle
+     * @param  list<string>  $columns
+     * @param  list<string>  $rows
      */
     private function writeInsert($handle, string $table, array $columns, array $rows): void
     {
@@ -199,14 +198,14 @@ final class MySqlDumper implements DatabaseDumper
 
         $this->write(
             $handle,
-            'INSERT INTO ' . $this->quoteIdentifier($table)
-            . ' (' . implode(', ', $quoted) . ') VALUES' . "\n"
-            . implode(",\n", $rows) . ";\n",
+            'INSERT INTO '.$this->quoteIdentifier($table)
+            .' ('.implode(', ', $quoted).') VALUES'."\n"
+            .implode(",\n", $rows).";\n",
         );
     }
 
     /**
-     * @param resource $handle
+     * @param  resource  $handle
      */
     private function write($handle, string $text): void
     {
@@ -240,7 +239,7 @@ final class MySqlDumper implements DatabaseDumper
 
     private function quoteIdentifier(string $identifier): string
     {
-        return '`' . str_replace('`', '``', $identifier) . '`';
+        return '`'.str_replace('`', '``', $identifier).'`';
     }
 
     private function useUnbufferedQueries(): bool
