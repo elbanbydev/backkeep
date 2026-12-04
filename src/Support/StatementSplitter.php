@@ -11,6 +11,10 @@ namespace Hifz\Support;
  * ";" alone breaks the moment a semicolon appears inside a string, a quoted
  * identifier or a comment. This walks the text once, tracking quotes, escapes
  * and comments, and only breaks outside all of them.
+ *
+ * It also honours the mysql client's `DELIMITER` command, because a stored
+ * procedure, function, trigger or event has semicolons inside its body and a
+ * dump has to wrap those in a different delimiter to keep them whole.
  */
 final class StatementSplitter
 {
@@ -77,6 +81,10 @@ final class StatementSplitter
     private static function walk(callable $chunks): \Generator
     {
         $buffer = '';
+        $delimiter = ';';
+        $readingDelimiter = false;
+        $delimiterLine = '';
+        $atLineStart = true;
         $inSingle = false;
         $inDouble = false;
         $inBacktick = false;
@@ -105,11 +113,51 @@ final class StatementSplitter
                     break;
                 }
 
+                // The mysql client's DELIMITER command is a whole line, and it
+                // changes what ends a statement from here on.
+                if ($atLineStart && trim($buffer) === '' && ! $inSingle && ! $inDouble && ! $inBacktick && ! $inLineComment && ! $inBlockComment) {
+                    if (! $final && $length - $i < 12) {
+                        $pending = substr($sql, $i);
+
+                        break;
+                    }
+
+                    if (strcasecmp(substr($sql, $i, 9), 'DELIMITER') === 0
+                        && $i + 9 < $length
+                        && ($sql[$i + 9] === ' ' || $sql[$i + 9] === "\t")) {
+                        $readingDelimiter = true;
+                        $delimiterLine = '';
+                    }
+                }
+
+                if ($readingDelimiter) {
+                    if ($char === "\n") {
+                        $parsed = trim(substr($delimiterLine, 9));
+
+                        if ($parsed !== '') {
+                            $delimiter = $parsed;
+                        }
+
+                        $readingDelimiter = false;
+                        $atLineStart = true;
+                        $buffer = '';
+
+                        continue;
+                    }
+
+                    $delimiterLine .= $char;
+
+                    continue;
+                }
+
+                $atLineStart = $char === "\n";
+
                 $next = $i + 1 < $length ? $sql[$i + 1] : '';
 
                 if ($inLineComment) {
                     if ($char === "\n") {
                         $inLineComment = false;
+                        $atLineStart = true;
                         $buffer .= $char;
                     }
 
@@ -192,12 +240,13 @@ final class StatementSplitter
                     continue;
                 }
 
-                if ($char === ';') {
+                if (substr_compare($sql, $delimiter, $i, strlen($delimiter)) === 0) {
                     $statement = trim($buffer);
                     if ($statement !== '') {
                         yield $statement;
                     }
                     $buffer = '';
+                    $i += strlen($delimiter) - 1;
 
                     continue;
                 }

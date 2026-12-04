@@ -47,3 +47,42 @@ it('gives the same statements however the file is cut into pieces', function ():
 
     @unlink($path);
 });
+
+it('keeps a routine whole when the dump changes the delimiter', function (): void {
+    $sql = "CREATE TABLE a (id int);\n"
+        ."DELIMITER $$\n"
+        ."CREATE PROCEDURE p_total(OUT total INT)\nBEGIN\n  SELECT COUNT(*) INTO total FROM a;\n  SELECT 1;\nEND$$\n"
+        ."DELIMITER ;\n"
+        ."INSERT INTO a VALUES (1);\n";
+
+    $statements = StatementSplitter::split($sql);
+
+    expect($statements)->toHaveCount(3)
+        ->and($statements[0])->toBe('CREATE TABLE a (id int)')
+        ->and($statements[1])->toContain('CREATE PROCEDURE p_total')
+        ->and($statements[1])->toContain('SELECT COUNT(*) INTO total FROM a;')
+        ->and($statements[1])->toContain('SELECT 1;')
+        ->and($statements[1])->not->toContain('DELIMITER')
+        ->and($statements[2])->toBe('INSERT INTO a VALUES (1)');
+});
+
+it('reads a delimiter change however the file is cut into pieces', function (): void {
+    $sql = "DELIMITER $$\nCREATE TRIGGER t BEFORE INSERT ON a FOR EACH ROW SET @x = 1$$\nDELIMITER ;\nSELECT 1;\n";
+
+    $path = sys_get_temp_dir().'/hifz-splitter-'.bin2hex(random_bytes(4)).'.sql';
+    file_put_contents($path, $sql);
+
+    $statements = iterator_to_array(StatementSplitter::fromFile($path, 3), false);
+
+    expect($statements)->toHaveCount(2)
+        ->and($statements[0])->toContain('CREATE TRIGGER t')
+        ->and($statements[1])->toBe('SELECT 1');
+
+    @unlink($path);
+});
+
+it('treats the delimiter line as a command, not as SQL', function (): void {
+    $statements = StatementSplitter::split("DELIMITER ;;\nSELECT 1;;\nDELIMITER ;\n");
+
+    expect($statements)->toBe(['SELECT 1']);
+});

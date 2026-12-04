@@ -37,10 +37,11 @@ final class MySqlDumper implements DatabaseDumper
 
         $statements = 0;
         $unbuffered = $this->useUnbufferedQueries();
+        $timeZone = $this->enterUtc();
 
         try {
             $this->write($handle, "-- Hifz database backup\n-- Taken: ".date('c')."\n\n");
-            $this->write($handle, "SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\nSET UNIQUE_CHECKS=0;\n\n");
+            $this->write($handle, "SET NAMES utf8mb4;\nSET SESSION sql_mode='NO_AUTO_VALUE_ON_ZERO';\nSET TIME_ZONE='+00:00';\nSET FOREIGN_KEY_CHECKS=0;\nSET UNIQUE_CHECKS=0;\n\n");
 
             foreach ($this->tables() as $table) {
                 $this->write($handle, 'DROP TABLE IF EXISTS '.$this->quoteIdentifier($table).";\n");
@@ -50,10 +51,16 @@ final class MySqlDumper implements DatabaseDumper
                 $statements += $this->writeRows($handle, $table);
             }
 
+            $statements += $this->writeViews($handle);
+            $statements += $this->writeRoutines($handle);
+            $statements += $this->writeTriggers($handle);
+            $statements += $this->writeEvents($handle);
+
             $this->write($handle, "SET FOREIGN_KEY_CHECKS=1;\nSET UNIQUE_CHECKS=1;\n");
         } finally {
             fclose($handle);
             $this->restoreBuffering($unbuffered);
+            $this->leaveTimeZone($timeZone);
         }
 
         return $statements;
@@ -65,7 +72,11 @@ final class MySqlDumper implements DatabaseDumper
             throw new BackupFailedException(sprintf('Could not read the dump [%s].', $dumpPath));
         }
 
+        $timeZone = $this->enterUtc();
+        $sqlMode = $this->sessionValue('sql_mode');
+
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+        $this->pdo->exec("SET SESSION sql_mode='NO_AUTO_VALUE_ON_ZERO'");
 
         $executed = 0;
 
@@ -76,6 +87,12 @@ final class MySqlDumper implements DatabaseDumper
             }
         } finally {
             $this->pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+
+            if ($sqlMode !== null) {
+                $this->pdo->exec('SET SESSION sql_mode='.$this->pdo->quote($sqlMode));
+            }
+
+            $this->leaveTimeZone($timeZone);
         }
 
         return $executed;
@@ -123,6 +140,283 @@ final class MySqlDumper implements DatabaseDumper
         }
 
         return $tables;
+    }
+
+    /**
+     * @param  resource  $handle
+     * @return int statements written
+     */
+    private function writeViews($handle): int
+    {
+        $statement = $this->pdo->query("SHOW FULL TABLES WHERE Table_type = 'VIEW'");
+
+        if ($statement === false) {
+            return 0;
+        }
+
+        // Names first: an unbuffered result set cannot be read while another
+        // query runs, and every object below needs a second query.
+        $names = [];
+
+        while (($row = $statement->fetch(PDO::FETCH_NUM)) !== false) {
+            $view = (string) ($row[0] ?? '');
+
+            if ($view !== '') {
+                $names[] = $view;
+            }
+        }
+
+        $written = 0;
+
+        foreach ($names as $view) {
+            $create = $this->showCreate('SHOW CREATE VIEW '.$this->quoteIdentifier($view), 'Create View');
+
+            if ($create === null) {
+                continue;
+            }
+
+            $this->write(
+                $handle,
+                'DROP VIEW IF EXISTS '.$this->quoteIdentifier($view).";\n"
+                .$this->withoutDefiner($create).";\n\n",
+            );
+
+            $written += 2;
+        }
+
+        return $written;
+    }
+
+    /**
+     * Stored procedures and functions. Their bodies contain semicolons, so
+     * each one is wrapped in the mysql client's DELIMITER command and stays a
+     * single statement for the splitter.
+     *
+     * @param  resource  $handle
+     * @return int statements written
+     */
+    private function writeRoutines($handle): int
+    {
+        $statement = $this->pdo->query(
+            'SELECT ROUTINE_NAME, ROUTINE_TYPE FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE()',
+        );
+
+        if ($statement === false) {
+            return 0;
+        }
+
+        $routines = [];
+
+        while (($row = $statement->fetch(PDO::FETCH_ASSOC)) !== false) {
+            $name = (string) ($row['ROUTINE_NAME'] ?? '');
+            $type = strtoupper((string) ($row['ROUTINE_TYPE'] ?? 'PROCEDURE'));
+
+            if ($name === '' || ! in_array($type, ['PROCEDURE', 'FUNCTION'], true)) {
+                continue;
+            }
+
+            $routines[] = [$name, $type];
+        }
+
+        $written = 0;
+
+        foreach ($routines as [$name, $type]) {
+            $create = $this->showCreate(
+                'SHOW CREATE '.$type.' '.$this->quoteIdentifier($name),
+                $type === 'PROCEDURE' ? 'Create Procedure' : 'Create Function',
+            );
+
+            if ($create === null) {
+                continue;
+            }
+
+            $this->write(
+                $handle,
+                'DROP '.$type.' IF EXISTS '.$this->quoteIdentifier($name).";\n"
+                ."DELIMITER $$\n".$this->withoutDefiner($create)."$$\nDELIMITER ;\n\n",
+            );
+
+            $written += 2;
+        }
+
+        return $written;
+    }
+
+    /**
+     * @param  resource  $handle
+     * @return int statements written
+     */
+    private function writeTriggers($handle): int
+    {
+        $statement = $this->pdo->query('SHOW TRIGGERS');
+
+        if ($statement === false) {
+            return 0;
+        }
+
+        $names = [];
+
+        while (($row = $statement->fetch(PDO::FETCH_ASSOC)) !== false) {
+            $name = (string) ($row['Trigger'] ?? '');
+
+            if ($name !== '') {
+                $names[] = $name;
+            }
+        }
+
+        $written = 0;
+
+        foreach ($names as $name) {
+            $create = $this->showCreate('SHOW CREATE TRIGGER '.$this->quoteIdentifier($name), 'SQL Original Statement');
+
+            if ($create === null) {
+                continue;
+            }
+
+            $this->write(
+                $handle,
+                'DROP TRIGGER IF EXISTS '.$this->quoteIdentifier($name).";\n"
+                ."DELIMITER $$\n".$this->withoutDefiner($create)."$$\nDELIMITER ;\n\n",
+            );
+
+            $written += 2;
+        }
+
+        return $written;
+    }
+
+    /**
+     * Scheduled events, when the account is allowed to read them.
+     *
+     * @param  resource  $handle
+     * @return int statements written
+     */
+    private function writeEvents($handle): int
+    {
+        try {
+            $statement = $this->pdo->query(
+                'SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE()',
+            );
+        } catch (\PDOException) {
+            return 0;
+        }
+
+        if ($statement === false) {
+            return 0;
+        }
+
+        $names = [];
+
+        while (($row = $statement->fetch(PDO::FETCH_ASSOC)) !== false) {
+            $name = (string) ($row['EVENT_NAME'] ?? '');
+
+            if ($name !== '') {
+                $names[] = $name;
+            }
+        }
+
+        $written = 0;
+
+        foreach ($names as $name) {
+            $create = $this->showCreate('SHOW CREATE EVENT '.$this->quoteIdentifier($name), 'Create Event');
+
+            if ($create === null) {
+                continue;
+            }
+
+            $this->write(
+                $handle,
+                'DROP EVENT IF EXISTS '.$this->quoteIdentifier($name).";\n"
+                ."DELIMITER $$\n".$this->withoutDefiner($create)."$$\nDELIMITER ;\n\n",
+            );
+
+            $written += 2;
+        }
+
+        return $written;
+    }
+
+    private function showCreate(string $query, string $column): ?string
+    {
+        try {
+            $statement = $this->pdo->query($query);
+        } catch (\PDOException) {
+            return null;
+        }
+
+        if ($statement === false) {
+            return null;
+        }
+
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+
+        if (! is_array($row) || ! isset($row[$column])) {
+            return null;
+        }
+
+        return (string) $row[$column];
+    }
+
+    /**
+     * A dump is restored by whichever account runs the restore, so the
+     * definer it was written with is dropped rather than kept as a user the
+     * target server may not have.
+     */
+    private function withoutDefiner(string $sql): string
+    {
+        $sql = preg_replace('/\sDEFINER\s*=\s*`(?:[^`]|``)*`@`(?:[^`]|``)*`/i', '', $sql);
+
+        return preg_replace('/\sDEFINER\s*=\s*[^\s@]+@[^\s]+/i', '', $sql ?? '') ?? '';
+    }
+
+    private function sessionValue(string $name): ?string
+    {
+        try {
+            $statement = $this->pdo->query('SELECT @@SESSION.'.$name);
+        } catch (\PDOException) {
+            return null;
+        }
+
+        if ($statement === false) {
+            return null;
+        }
+
+        $value = $statement->fetchColumn();
+
+        return is_string($value) ? $value : null;
+    }
+
+    /**
+     * TIMESTAMP columns are read and written in the session time zone, so a
+     * dump is taken and restored in UTC: the same value comes back whatever
+     * time zone the two servers run in.
+     *
+     * @return string|null the previous setting, to put back afterwards
+     */
+    private function enterUtc(): ?string
+    {
+        $previous = $this->sessionValue('time_zone');
+
+        try {
+            $this->pdo->exec("SET SESSION time_zone='+00:00'");
+        } catch (\PDOException) {
+            return null;
+        }
+
+        return $previous;
+    }
+
+    private function leaveTimeZone(?string $previous): void
+    {
+        if ($previous === null) {
+            return;
+        }
+
+        try {
+            $this->pdo->exec('SET SESSION time_zone='.$this->pdo->quote($previous));
+        } catch (\PDOException) {
+            // The connection is going away; nothing useful to do here.
+        }
     }
 
     private function createStatement(string $table): string

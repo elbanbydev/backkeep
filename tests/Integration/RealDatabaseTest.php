@@ -86,6 +86,21 @@ it('backs up and restores a live database with awkward data, a view and a large 
 
     DB::statement('CREATE VIEW it_view AS SELECT id, name FROM it_edge');
 
+    // Objects that live beside the tables. A dump that leaves them out
+    // silently deletes them on the next restore over a live database.
+    $mysql = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
+
+    if ($mysql) {
+        Schema::create('it_audit', function (Blueprint $t): void {
+            $t->id();
+            $t->string('note')->nullable();
+        });
+
+        DB::statement('CREATE TRIGGER it_trg AFTER INSERT ON it_edge FOR EACH ROW INSERT INTO it_audit (note) VALUES (NEW.name)');
+        DB::statement('CREATE PROCEDURE it_proc(OUT total INT) BEGIN SELECT COUNT(*) INTO total FROM it_big; END');
+        DB::statement('CREATE FUNCTION it_double(x INT) RETURNS INT DETERMINISTIC RETURN x * 2');
+    }
+
     $before = snapshot();
     $backup = Hifz::run('database');
 
@@ -97,9 +112,33 @@ it('backs up and restores a live database with awkward data, a view and a large 
         $t->id();
     });
 
+    if ($mysql) {
+        // Worse than a changed table: the view, the trigger and the routines
+        // are gone before the restore starts.
+        DB::statement('DROP VIEW IF EXISTS it_view');
+        DB::statement('DROP TRIGGER IF EXISTS it_trg');
+        DB::statement('DROP PROCEDURE IF EXISTS it_proc');
+        DB::statement('DROP FUNCTION IF EXISTS it_double');
+    }
+
     Hifz::restore((int) $backup->getKey(), 'database', true);
     DB::purge();
 
     expect(snapshot())->toBe($before)
         ->and(DB::table((string) config('hifz.tables.backups'))->count())->toBeGreaterThanOrEqual(1);
+
+    if ($mysql) {
+        DB::statement('CALL it_proc(@hifz_total)');
+
+        expect((int) DB::selectOne('SELECT @hifz_total AS t')->t)->toBe(20000)
+            ->and((int) DB::selectOne('SELECT it_double(21) AS d')->d)->toBe(42)
+            ->and((int) DB::selectOne("SELECT COUNT(*) AS c FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'it_view'")->c)->toBe(1)
+            ->and((int) DB::selectOne("SELECT COUNT(*) AS c FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME = 'it_trg'")->c)->toBe(1)
+            ->and((int) DB::selectOne('SELECT COUNT(*) AS c FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE()')->c)->toBe(2);
+
+        $audit = (int) DB::table('it_audit')->count();
+        DB::table('it_edge')->insert(['name' => 'trigger check', 'bin' => 'x', 'j' => '{}', 'flag' => true, 'amount' => 1, 'body' => 'b']);
+
+        expect((int) DB::table('it_audit')->count())->toBe($audit + 1);
+    }
 });
