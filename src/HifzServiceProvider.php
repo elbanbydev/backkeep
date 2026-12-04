@@ -14,6 +14,7 @@ use Hifz\Console\RestoreCommand;
 use Hifz\Console\RunCommand;
 use Hifz\Console\StatsCommand;
 use Hifz\Console\TestCommand;
+use Hifz\Console\VerifyCommand;
 use Hifz\Contracts\Archiver;
 use Hifz\Support\PathResolver;
 use Illuminate\Console\Scheduling\Schedule;
@@ -61,6 +62,7 @@ final class HifzServiceProvider extends ServiceProvider
                 DoctorCommand::class,
                 TestCommand::class,
                 NotifyTestCommand::class,
+                VerifyCommand::class,
             ]);
         }
 
