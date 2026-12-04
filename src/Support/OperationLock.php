@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Hifz\Support;
+
+use Hifz\Exceptions\HifzException;
+use Illuminate\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockProvider;
+
+/**
+ * One backup or restore at a time, across every process on the machine.
+ *
+ * Two restores racing each other, or a backup writing into a database that is
+ * being restored, is how a bad afternoon becomes an unrecoverable one. The
+ * lock is a cache lock, so it also holds across queue workers.
+ */
+final class OperationLock
+{
+    private const KEY = 'hifz:operation';
+
+    private ?Lock $lock = null;
+
+    public function __construct(private readonly CacheFactory $cache) {}
+
+    public function acquire(int $seconds = 3600): void
+    {
+        $store = $this->cache->store();
+        $concrete = $store instanceof CacheRepository ? $store->getStore() : $store;
+
+        if (! $concrete instanceof LockProvider) {
+            throw new HifzException(sprintf(
+                'The [%s] cache store cannot take a lock, so Hifz cannot guarantee one backup at a time. Use redis, memcached, database, dynamodb or file.',
+                (string) $this->cache->getDefaultDriver(),
+            ));
+        }
+
+        $lock = $concrete->lock(self::KEY, $seconds);
+
+        if (! $lock->get()) {
+            throw new HifzException(
+                'Another Hifz backup or restore is already running. Wait for it to finish.',
+            );
+        }
+
+        $this->lock = $lock;
+    }
+
+    public function release(): void
+    {
+        $this->lock?->release();
+        $this->lock = null;
+    }
+}

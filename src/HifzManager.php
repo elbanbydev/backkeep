@@ -23,11 +23,14 @@ use Hifz\Jobs\RunBackupJob;
 use Hifz\Models\Backup;
 use Hifz\Support\Encrypter;
 use Hifz\Support\FileTree;
+use Hifz\Support\OperationLock;
 use Hifz\Support\Retention;
+use Hifz\Support\StatementSplitter;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Artisan;
 
 /**
  * The package's front door: what a developer calls from a controller, a
@@ -44,11 +47,18 @@ final class HifzManager
         private readonly Archiver $archiver,
         private readonly Dispatcher $bus,
         private readonly Application $app,
+        private readonly OperationLock $lock,
     ) {}
 
     public function run(BackupType|string $type = BackupType::Full, ?string $environment = null): Backup
     {
-        return $this->runner->run($this->type($type), $environment);
+        $this->lock->acquire((int) $this->config->get('hifz.lock_seconds', 3600));
+
+        try {
+            return $this->runner->run($this->type($type), $environment);
+        } finally {
+            $this->lock->release();
+        }
     }
 
     /**
@@ -124,6 +134,13 @@ final class HifzManager
             );
         }
 
+        $this->lock->acquire((int) $this->config->get('hifz.lock_seconds', 3600));
+        $maintenance = (bool) $this->config->get('hifz.restore.maintenance_mode', true);
+
+        if ($maintenance) {
+            Artisan::call('down', ['--render' => 'errors::503']);
+        }
+
         event(new RestoreStarted($backup));
 
         $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-restore-'.bin2hex(random_bytes(6));
@@ -195,6 +212,93 @@ final class HifzManager
             event(new RestoreFailed($backup));
 
             throw new RestoreFailedException($exception->getMessage(), 0, $exception);
+        } finally {
+            $this->removeDirectory($workDirectory);
+
+            if ($maintenance) {
+                Artisan::call('up');
+            }
+
+            $this->lock->release();
+        }
+    }
+
+    /**
+     * What a restore would do, without doing it.
+     *
+     * @return array{backup:int, name:string, type:string, files:int, statements:int, steps:list<string>}
+     */
+    public function restorePreview(int $id, RestoreType|string $type = RestoreType::Full): array
+    {
+        $restoreType = $type instanceof RestoreType ? $type : RestoreType::fromInput($type);
+        $backup = Backup::query()->find($id);
+
+        if (! $backup instanceof Backup) {
+            throw new RestoreFailedException(sprintf('There is no backup with id %d.', $id));
+        }
+
+        if (! $backup->isCompleted()) {
+            throw new RestoreFailedException(sprintf('Backup %s is %s.', $backup->name, $backup->status->value));
+        }
+
+        $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-preview-'.bin2hex(random_bytes(6));
+
+        if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
+            throw new RestoreFailedException('Could not create a working directory for the preview.');
+        }
+
+        $steps = [];
+        $files = 0;
+        $statements = 0;
+
+        try {
+            $local = $this->pullArtifact($backup, $workDirectory);
+            $steps[] = 'Would copy the backup down from '.($backup->destination ?? 'the primary destination').'.';
+
+            if (str_ends_with($local, '.enc')) {
+                $key = (string) $this->config->get('hifz.archive.encryption.key', '');
+                $decrypted = $local.'.plain';
+                (new Encrypter($key))->decrypt($local, $decrypted);
+                @unlink($local);
+                $local = $decrypted;
+                $steps[] = 'Would decrypt the backup.';
+            }
+
+            $extracted = $workDirectory.'/extracted';
+            $sqlPath = null;
+
+            if ($this->isZip($local)) {
+                if (! @mkdir($extracted, 0775, true) && ! is_dir($extracted)) {
+                    throw new RestoreFailedException('Could not unpack the archive for the preview.');
+                }
+
+                $files = $this->archiver->extract($local, $extracted);
+                $sqlPath = $this->findSql($extracted);
+                $steps[] = sprintf('Would unpack %d files.', $files);
+            } elseif (str_ends_with($local, '.sql')) {
+                $sqlPath = $local;
+            }
+
+            if ($restoreType->includesDatabase() && $sqlPath !== null) {
+                $sql = (string) file_get_contents($sqlPath);
+                $statements = count(StatementSplitter::split($sql));
+                $steps[] = sprintf('Would run %d SQL statements.', $statements);
+            } elseif ($restoreType->includesDatabase()) {
+                $steps[] = 'This backup has no database dump in it.';
+            }
+
+            if ($restoreType->includesFiles()) {
+                $steps[] = sprintf('Would copy %d files over the application root.', $files);
+            }
+
+            return [
+                'backup' => (int) $backup->getKey(),
+                'name' => $backup->name,
+                'type' => $restoreType->value,
+                'files' => $files,
+                'statements' => $statements,
+                'steps' => $steps,
+            ];
         } finally {
             $this->removeDirectory($workDirectory);
         }

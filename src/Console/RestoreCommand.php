@@ -14,7 +14,8 @@ final class RestoreCommand extends Command
     protected $signature = 'hifz:restore
         {id : The backup id}
         {--type=full : database, files or full}
-        {--force : Confirm that live data may be replaced}';
+        {--force : Confirm that live data may be replaced}
+        {--dry-run : Show what would be restored, change nothing}';
 
     protected $description = 'Restore a backup over the current database and files.';
 
@@ -28,6 +29,24 @@ final class RestoreCommand extends Command
             $this->error($exception->getMessage());
 
             return self::FAILURE;
+        }
+
+        if ((bool) $this->option('dry-run')) {
+            try {
+                $preview = $hifz->restorePreview((int) $this->argument('id'), $type);
+            } catch (RestoreFailedException $exception) {
+                $this->error($exception->getMessage());
+
+                return self::FAILURE;
+            }
+
+            foreach ($preview['steps'] as $step) {
+                $this->line(' - '.$step);
+            }
+
+            $this->info('Dry run only: nothing was changed.');
+
+            return self::SUCCESS;
         }
 
         if (! (bool) $this->option('force')) {

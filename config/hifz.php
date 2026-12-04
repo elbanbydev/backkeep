@@ -234,6 +234,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Restore
+    |--------------------------------------------------------------------------
+    |
+    | maintenance_mode puts the application into maintenance for the length of
+    | the restore, so users do not read half-restored data. lock_seconds is how
+    | long the one-at-a-time lock lives if the process dies mid-run.
+    |
+    */
+
+    'restore' => [
+        'maintenance_mode' => (bool) env('HIFZ_RESTORE_MAINTENANCE', true),
+    ],
+
+    'lock_seconds' => (int) env('HIFZ_LOCK_SECONDS', 3600),
+
+    /*
+    |--------------------------------------------------------------------------
     | Download route
     |--------------------------------------------------------------------------
     |
