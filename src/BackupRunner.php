@@ -403,7 +403,7 @@ final class BackupRunner
         $base = is_string($base) && trim($base) !== '' ? trim($base) : sys_get_temp_dir();
         $directory = rtrim($base, '/').'/hifz-'.bin2hex(random_bytes(6));
 
-        if (! @mkdir($directory, 0775, true) && ! is_dir($directory)) {
+        if (! @mkdir($directory, 0700, true) && ! is_dir($directory)) {
             throw new HifzException(sprintf('Could not create the working directory [%s].', $directory));
         }
 

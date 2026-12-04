@@ -103,19 +103,56 @@ final class LocalDestination implements Destination
             return;
         }
 
-        if (! @mkdir($directory, 0775, true) && ! is_dir($directory)) {
+        if (! @mkdir($directory, 0750, true) && ! is_dir($directory)) {
             throw new DestinationException(sprintf('Could not create backup directory [%s].', $directory));
         }
     }
 
+    /**
+     * Copy through a temporary name, flush it to the disk and only then make
+     * it visible under its real name.
+     *
+     * A copy straight to the final name leaves a file that looks like a
+     * backup when the process or the machine dies halfway through, and a
+     * backup sitting in the page cache is not on the disk yet. Both are
+     * reported as a stored backup otherwise.
+     */
     private function copy(string $from, string $to): void
     {
         if (! is_file($from)) {
             throw new DestinationException(sprintf('Backup artifact [%s] is missing.', $from));
         }
 
-        if (! @copy($from, $to)) {
+        $temporary = $to.'.part-'.bin2hex(random_bytes(4));
+
+        if (! @copy($from, $temporary)) {
+            @unlink($temporary);
+
             throw new DestinationException(sprintf('Could not copy the backup to [%s]. Check the folder permissions.', $to));
+        }
+
+        @chmod($temporary, 0640);
+
+        $handle = @fopen($temporary, 'r+b');
+
+        if ($handle === false) {
+            @unlink($temporary);
+
+            throw new DestinationException(sprintf('Could not reopen the copy at [%s] to flush it.', $temporary));
+        }
+
+        fflush($handle);
+
+        if (function_exists('fsync')) {
+            @fsync($handle);
+        }
+
+        fclose($handle);
+
+        if (! @rename($temporary, $to)) {
+            @unlink($temporary);
+
+            throw new DestinationException(sprintf('Could not move the backup into place at [%s].', $to));
         }
     }
 }

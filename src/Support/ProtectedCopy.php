@@ -51,7 +51,7 @@ final class ProtectedCopy
     {
         $directory = $this->directory();
 
-        if (! is_dir($directory) && ! @mkdir($directory, 0775, true) && ! is_dir($directory)) {
+        if (! is_dir($directory) && ! @mkdir($directory, 0750, true) && ! is_dir($directory)) {
             throw new RestoreFailedException(sprintf(
                 'Could not create the protected directory [%s]. Point hifz.restore.safety_path somewhere writable.',
                 $directory,
@@ -65,7 +65,7 @@ final class ProtectedCopy
         $name = $this->freeName($directory);
         $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-protected-'.bin2hex(random_bytes(6));
 
-        if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
+        if (! @mkdir($workDirectory, 0700, true) && ! is_dir($workDirectory)) {
             throw new RestoreFailedException('Could not create a working directory for the protected copy.');
         }
 
@@ -103,9 +103,11 @@ final class ProtectedCopy
                 throw new RestoreFailedException('The protected copy was written but its description was not.');
             }
 
+            @chmod($directory.'/'.$name.'.json', 0640);
+
             // Read-only from here on: nothing in the package writes to it
             // again, and a mistaken write fails instead of corrupting it.
-            @chmod($target, 0440);
+            @chmod($target, 0640);
 
             return $meta;
         } finally {

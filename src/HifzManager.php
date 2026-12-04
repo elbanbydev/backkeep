@@ -157,7 +157,7 @@ final class HifzManager
             // cost a protected copy, a maintenance window or a single row.
             $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-restore-'.bin2hex(random_bytes(6));
 
-            if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
+            if (! @mkdir($workDirectory, 0700, true) && ! is_dir($workDirectory)) {
                 throw new RestoreFailedException(sprintf('Could not create the working directory [%s].', $workDirectory));
             }
 
@@ -291,7 +291,7 @@ final class HifzManager
         $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-recover-'.bin2hex(random_bytes(6));
 
         try {
-            if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
+            if (! @mkdir($workDirectory, 0700, true) && ! is_dir($workDirectory)) {
                 throw new RestoreFailedException(sprintf('Could not create the working directory [%s].', $workDirectory));
             }
 
@@ -394,7 +394,7 @@ final class HifzManager
 
         $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-preview-'.bin2hex(random_bytes(6));
 
-        if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
+        if (! @mkdir($workDirectory, 0700, true) && ! is_dir($workDirectory)) {
             throw new RestoreFailedException('Could not create a working directory for the preview.');
         }
 

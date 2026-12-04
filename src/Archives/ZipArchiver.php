@@ -118,6 +118,33 @@ final class ZipArchiver implements Archiver
         $target = rtrim($targetDirectory, '/');
         $extracted = 0;
 
+        // Unpacking into a full disk leaves half a tree behind and the
+        // restore has already replaced the database by then. The sizes in the
+        // archive are known before a byte is written, so ask first.
+        $needed = 0;
+
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $stat = $zip->statIndex($index);
+
+            if (is_array($stat)) {
+                $needed += (int) $stat['size'];
+            }
+        }
+
+        $spaceDirectory = is_dir($targetDirectory) ? $targetDirectory : dirname($targetDirectory);
+        $free = @disk_free_space($spaceDirectory);
+
+        if (self::shortfall($needed, $free === false ? false : (int) $free) > 0) {
+            $zip->close();
+
+            throw new BackupFailedException(sprintf(
+                'The archive needs %s to unpack and [%s] has %s free. Nothing was extracted.',
+                self::bytes($needed),
+                $targetDirectory,
+                self::bytes($free === false ? 0 : (int) $free),
+            ));
+        }
+
         try {
             for ($index = 0; $index < $zip->numFiles; $index++) {
                 $name = $zip->getNameIndex($index);
@@ -169,6 +196,34 @@ final class ZipArchiver implements Archiver
         }
 
         return $extracted;
+    }
+
+    /**
+     * How many bytes short the target is, leaving a margin so the restore is
+     * not the thing that fills the disk to the last block.
+     */
+    private static function shortfall(int $needed, int|false $free): int
+    {
+        if ($free === false || $needed <= 0) {
+            return 0;
+        }
+
+        $margin = 16 * 1024 * 1024;
+
+        return $needed + $margin - $free;
+    }
+
+    private static function bytes(int $bytes): string
+    {
+        if ($bytes >= 1024 * 1024 * 1024) {
+            return round($bytes / (1024 * 1024 * 1024), 1).' GB';
+        }
+
+        if ($bytes >= 1024 * 1024) {
+            return round($bytes / (1024 * 1024), 1).' MB';
+        }
+
+        return round($bytes / 1024, 1).' KB';
     }
 
     /**
