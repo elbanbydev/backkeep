@@ -246,3 +246,16 @@ it('ships with the sign-in middleware on by default', function (): void {
     expect($default['ui']['middleware'])->toContain('auth')
         ->and($default['ui']['enabled'])->toBeFalse();
 });
+
+it('saves from a real browser form, where PHP turns dots in field names into underscores', function (): void {
+    $this->get('/hifz/settings/restore')->assertSee('name="hifz__restore__drop_unknown_tables"', false);
+
+    $this->put('/hifz/settings', [
+        'tab' => 'restore',
+        'hifz__restore__drop_unknown_tables' => '1',
+        'hifz__restore__safety_retries' => '5',
+    ])->assertSessionHas('hifz_status');
+
+    expect((bool) config('hifz.restore.drop_unknown_tables'))->toBeTrue()
+        ->and(config('hifz.restore.safety_retries'))->toBe(5);
+});

@@ -45,7 +45,12 @@ final class SettingsController
     public function update(Request $request): RedirectResponse
     {
         $tab = (string) $request->input('tab', 'general');
-        $input = $request->except(['_token', '_method', 'tab']);
+        $input = [];
+
+        // PHP rewrites dots in field names, so the form sends them as double underscores.
+        foreach ($request->except(['_token', '_method', 'tab']) as $name => $value) {
+            $input[str_replace('__', '.', (string) $name)] = $value;
+        }
 
         try {
             $saved = $this->settings->save($input);

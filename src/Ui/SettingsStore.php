@@ -222,9 +222,7 @@ final class SettingsStore
                 }
             }
 
-            if ($value !== null) {
-                $saved[$key] = $value;
-            }
+            $saved[$key] = $value;
         }
 
         $this->write(array_merge($this->overrides(), $saved));
@@ -275,7 +273,7 @@ final class SettingsStore
         };
     }
 
-    private function text(string $key, mixed $value): string
+    private function text(string $key, mixed $value): ?string
     {
         $text = is_scalar($value) ? trim((string) $value) : '';
 
@@ -283,11 +281,11 @@ final class SettingsStore
             throw new HifzException(sprintf('[%s] has to be one of: %s.', $key, implode(', ', self::CHOICES[$key])));
         }
 
-        if ($key === 'hifz.environment' && $text === '') {
-            throw new HifzException('The environment tag cannot be empty.');
+        if (in_array($key, ['hifz.environment', 'hifz.destinations.local.path'], true) && $text === '') {
+            throw new HifzException(sprintf('[%s] cannot be empty.', $key));
         }
 
-        return $text;
+        return $text === '' ? null : $text;
     }
 
     /**
