@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 - 2026-12-04
+
+- **Laravel 10, 11, 12 and 13 are supported again.** The package works for
+  whatever version a project runs. PHP 8.1 is now enough (Laravel 10's floor).
+  CI runs the suite on every one of the four. Laravel 10 and 11 are past their
+  security support: that is the framework's status, not Hifz's, and Composer
+  needs `audit.block-insecure` off to install them.
+- `guzzlehttp/guzzle` is now a real requirement. Laravel 10 only suggests it, so
+  webhook alerts failed there without it.
+
 ## 0.4.2 - 2026-12-04
 
 - **Laravel 11 is no longer supported.** It is past its security support and
