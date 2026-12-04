@@ -29,6 +29,17 @@ and then fixed, not by reading the code.
   settings file is 0640.
 - **Extraction refuses to start when the disk cannot hold the unpacked
   archive**, instead of filling the disk halfway through a restore.
+- **A SQLite dump is opened and checked before it replaces the live database.**
+  A SQLite backup is the database file itself, so restoring one was a file
+  copy: nothing inside it was read on the way in, and a file that was already
+  broken when it was taken was copied over the live database while the restore
+  reported success. It is now opened with `PRAGMA quick_check` first, and the
+  copy is renamed into place so a full disk cannot leave half a database
+  behind.
+- **A view whose table no longer exists is left out of the dump.** MySQL keeps
+  such a view in the catalogue and only complains when something selects from
+  it, so the dump wrote it out and the restore stopped on it: one broken view
+  made the whole backup unusable.
 - **`hifz:unlock`** drops the lock a process that died is still holding, so a
   machine that lost power does not block every backup for an hour.
 - Tests: the UI is tested the way an outsider meets it (every page and action
