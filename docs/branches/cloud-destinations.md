@@ -27,9 +27,15 @@ destination that accepted the file.
 ## What changes in behaviour
 
 - **Order is priority.** The first destination that accepts the file becomes
-  the primary, which is the one a download link and a restore use.
+  the primary, which is the one a download link uses first.
 - **A failing disk does not lose the backup.** If S3 refuses, the run continues
-  to R2 and the operation log records the failure on `store:s3`.
+  to R2 and the operation log records the failure on `store:s3`. The backup is
+  then `completed` with a warning ("Stored, but not on every destination: s3"),
+  shown by `hifz:run`, in the alert and on the backup row, and `hifz:doctor`
+  keeps flagging it until the next run reaches every destination.
+- **A restore does not depend on the primary.** The artifact is pulled from the
+  recorded destination and, if that copy is gone, from the other destinations
+  that hold one.
 - **Retries are per destination.** `attempts` and `retry_delay_ms` wrap a
   destination so a dropped connection is retried with a growing pause instead
   of failing the copy.

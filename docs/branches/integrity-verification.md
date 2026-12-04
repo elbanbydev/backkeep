@@ -27,8 +27,10 @@ php artisan hifz:verify          # newest ten
 php artisan hifz:verify 12       # one backup
 ```
 
-It pulls each artifact back down from its destination, hashes it, and prints
-`ok`, `MISMATCH` or `FAIL`. Run it weekly from the scheduler if your storage
+It pulls each artifact back down and hashes it. Every destination that holds a
+copy is checked and printed in its own row with a `Destination` column, so a
+corrupt copy on one destination is named instead of hidden behind a good copy
+on another. Each row is `ok`, `MISMATCH` or `FAIL`. Run it weekly from the scheduler if your storage
 is not something you trust blindly.
 
 ## What it does not do

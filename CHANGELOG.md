@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.4.0 - 2026-12-04
+
+Tested against real servers rather than mocks, which found the bugs below.
+
+- **PostgreSQL restore over a live database works.** The dump is written with
+  `--clean --if-exists` and the restore runs in one transaction, so restoring
+  onto a database that already has the schema no longer stops with "relation
+  already exists".
+- **A PostgreSQL dump written by a newer `pg_dump` restores.** Settings the
+  target server does not have (such as `transaction_timeout` from `pg_dump` 17
+  into PostgreSQL 16) are dropped from a temporary copy before `psql` runs. The
+  stored dump is never changed and data is never scanned.
+- **Restore streams the dump.** A 15 MB dump used to exhaust 256 MB of PHP
+  memory; a 3,000,000 row MySQL database now restores with 44 MB peak. Same for
+  reading the dump to list unknown tables.
+- **FTP to a real server works.** The root is now empty with the configured
+  folder as a path prefix, instead of a doubled path.
+- **A backup that reached some destinations but not all is no longer silent.**
+  It is `completed` with an error note naming the missing destinations, shown by
+  `hifz:run`, in the alert, in the webhook message and in the UI, and
+  `hifz:doctor` gains "Last backup reached every destination".
+- **Restore and verify use every destination.** The artifact is pulled from the
+  recorded destination and falls back to the others; `hifz:verify` checks every
+  copy and prints a `Destination` column.
+- **Delete does not lose the record of a backup that still has a copy.**
+  `Hifz::delete()` throws and keeps the row when a destination refuses the
+  delete; `hifz:delete {id} --forget` drops it anyway, and the UI shows the
+  error instead of a success.
+- **Webhooks are configurable without editing code.** `HIFZ_WEBHOOK_URL`,
+  `HIFZ_WEBHOOK_DRIVER` and `HIFZ_WEBHOOK_CHAT_ID`; `hifz:notify-test` tests the
+  webhooks as well as mail; Discord messages are cut at 1,900 characters and
+  Telegram at 4,000; a failure is logged with the webhook URL scrubbed.
+- The README was rewritten: install, every config option with its env var,
+  destinations, safe restore, recovery, verify, doctor, webhooks, the UI, what
+  was tested on real servers, and what is not tested.
+- Real-database tests (`tests/Integration`) run when `HIFZ_IT_DRIVER` is set,
+  and CI now starts MySQL 8.4, MariaDB 10.11 and PostgreSQL 16 and restores a
+  live database on each.
+- The config comment, the UI hints and the docs now say that the dump and
+  restore binary options and the timeouts are PostgreSQL only.
+
 ## 0.3.1 - 2026-12-04
 
 - New Health page in the admin UI: the monitoring and setup checks (what `hifz:doctor` runs) on every visit, plus a button that writes a probe file to every enabled destination, reads it back and deletes it, with a clear ok or FAILED row for each. `hifz:destinations` now shares the same code.
