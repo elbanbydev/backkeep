@@ -251,7 +251,7 @@ final class SettingsStore
         $path = $this->path();
         $directory = dirname($path);
 
-        if (! is_dir($directory) && ! @mkdir($directory, 0775, true) && ! is_dir($directory)) {
+        if (! is_dir($directory) && ! @mkdir($directory, 0750, true) && ! is_dir($directory)) {
             throw new HifzException(sprintf('Could not create [%s] to save settings.', $directory));
         }
 
@@ -260,6 +260,8 @@ final class SettingsStore
         if ($encoded === false || @file_put_contents($path, $encoded."\n") === false) {
             throw new HifzException(sprintf('Could not write settings to [%s].', $path));
         }
+
+        @chmod($path, 0640);
     }
 
     private function coerce(string $key, string $type, mixed $value): mixed
