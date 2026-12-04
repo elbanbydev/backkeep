@@ -266,6 +266,52 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Restore
+    |--------------------------------------------------------------------------
+    |
+    | maintenance_mode puts the application into maintenance for the length of
+    | the restore, so users do not read half-restored data. lock_seconds is how
+    | long the one-at-a-time lock lives if the process dies mid-run.
+    |
+    */
+
+    'restore' => [
+        'maintenance_mode' => (bool) env('HIFZ_RESTORE_MAINTENANCE', true),
+
+        /*
+         | A backup of what is live right now, taken before anything is
+         | replaced. If the restore then fails halfway, that backup is the way
+         | back. Set it to false only if a restore of your data is cheaper than
+         | the wait for a full backup.
+         */
+        'safety_backup' => (bool) env('HIFZ_RESTORE_SAFETY_BACKUP', true),
+
+        /*
+         | Where the in-progress marker lives, so hifz:recover can find it
+         | after a restore that never finished.
+         */
+        'state_path' => env('HIFZ_RESTORE_STATE_PATH'),
+
+        /*
+         | Where the protected copies live. They are written straight into this
+         | directory, not into a destination, so retention, hifz:clean and a
+         | restore never delete or change one. Deleting one is a decision
+         | someone makes with `php artisan hifz:protected delete <name>`.
+         */
+        'safety_path' => env('HIFZ_RESTORE_SAFETY_PATH'),
+
+        /*
+         | How many times recovery tries a fresh copy of the protected archive
+         | before giving up. Each attempt restores from a throwaway copy, so the
+         | original is never written to.
+         */
+        'safety_retries' => (int) env('HIFZ_RESTORE_SAFETY_RETRIES', 3),
+    ],
+
+    'lock_seconds' => (int) env('HIFZ_LOCK_SECONDS', 3600),
+
+    /*
+    |--------------------------------------------------------------------------
     | Download route
     |--------------------------------------------------------------------------
     |

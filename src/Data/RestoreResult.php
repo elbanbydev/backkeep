@@ -17,5 +17,6 @@ final class RestoreResult
         public readonly array $steps,
         public readonly int $statements = 0,
         public readonly int $files = 0,
+        public readonly ?string $protectedCopy = null,
     ) {}
 }

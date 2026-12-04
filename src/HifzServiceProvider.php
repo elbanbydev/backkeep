@@ -11,6 +11,8 @@ use Hifz\Console\DestinationsCommand;
 use Hifz\Console\DoctorCommand;
 use Hifz\Console\ListCommand;
 use Hifz\Console\NotifyTestCommand;
+use Hifz\Console\ProtectedCommand;
+use Hifz\Console\RecoverCommand;
 use Hifz\Console\RestoreCommand;
 use Hifz\Console\RunCommand;
 use Hifz\Console\StatsCommand;
@@ -65,6 +67,8 @@ final class HifzServiceProvider extends ServiceProvider
                 TestCommand::class,
                 NotifyTestCommand::class,
                 VerifyCommand::class,
+                RecoverCommand::class,
+                ProtectedCommand::class,
             ]);
         }
 
