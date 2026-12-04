@@ -7,6 +7,7 @@ namespace Hifz;
 use Hifz\Archives\ZipArchiver;
 use Hifz\Console\CleanCommand;
 use Hifz\Console\DeleteCommand;
+use Hifz\Console\DestinationsCommand;
 use Hifz\Console\DoctorCommand;
 use Hifz\Console\ListCommand;
 use Hifz\Console\NotifyTestCommand;
@@ -59,6 +60,7 @@ final class HifzServiceProvider extends ServiceProvider
                 RestoreCommand::class,
                 DeleteCommand::class,
                 CleanCommand::class,
+                DestinationsCommand::class,
                 DoctorCommand::class,
                 TestCommand::class,
                 NotifyTestCommand::class,

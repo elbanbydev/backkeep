@@ -15,6 +15,7 @@ final class DestinationResolver
     public function __construct(
         private readonly Repository $config,
         private readonly FilesystemManager $filesystems,
+        private readonly NamedDisks $disks,
     ) {}
 
     /**
@@ -38,6 +39,10 @@ final class DestinationResolver
         $ftp = $this->section('ftp');
         if (($ftp['enabled'] ?? false) === true) {
             $destinations['ftp'] = $this->ftp($ftp);
+        }
+
+        foreach ($this->disks->all() as $name => $destination) {
+            $destinations[$name] = $destination;
         }
 
         $disk = $this->section('disk');
