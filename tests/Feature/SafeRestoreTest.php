@@ -188,3 +188,32 @@ it('keeps the backup list intact when a database restore runs', function (): voi
     // The backup that was restored can be restored again.
     Hifz::restore($first->getKey(), 'database', true);
 });
+
+it('is not left locked when the cache store lives in the database that was restored', function (): void {
+    config()->set('cache.default', 'database');
+    config()->set('cache.stores.database.connection', 'testing');
+
+    Schema::create('cache', function ($table): void {
+        $table->string('key')->primary();
+        $table->mediumText('value');
+        $table->integer('expiration');
+    });
+    Schema::create('cache_locks', function ($table): void {
+        $table->string('key')->primary();
+        $table->string('owner');
+        $table->integer('expiration');
+    });
+
+    Schema::create('notes', function ($table): void {
+        $table->id();
+        $table->string('body');
+    });
+
+    // The backup is taken while Hifz holds its own lock, so the dump holds it too.
+    $backup = Hifz::run('database');
+    Hifz::restore($backup->getKey(), 'database', true);
+    DB::purge('testing');
+
+    // A second operation can start straight away.
+    expect(fn () => Hifz::run('database'))->not->toThrow(Hifz\Exceptions\HifzException::class);
+});

@@ -588,6 +588,13 @@ final class HifzManager
         try {
             return $restore();
         } finally {
+            // With the database cache store the lock is a row in the very
+            // database that was just replaced. The dump holds whatever the lock
+            // looked like when it was taken (usually another process holding
+            // it), so take it back before anything else runs.
+            $this->lock->forceRelease();
+            $this->lock->acquire((int) $this->config->get('hifz.lock_seconds', 3600));
+
             $schema = $connection->getSchemaBuilder();
 
             if (! $schema->hasTable($tables[0]) || ! $schema->hasTable($tables[1])) {
