@@ -40,7 +40,10 @@ jobs:
       - name: Check formatting
         run: vendor/bin/pint --test
 
+      # Laravel 10 declares its relation generics differently, so the type
+      # analysis is run on the jobs that resolve Laravel 12 or 13.
       - name: Static analysis
+        if: matrix.php != '8.1'
         run: vendor/bin/phpstan analyse --no-progress
 
       - name: Tests
