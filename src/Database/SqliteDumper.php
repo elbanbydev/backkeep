@@ -6,6 +6,7 @@ namespace Hifz\Database;
 
 use Hifz\Contracts\DatabaseDumper;
 use Hifz\Exceptions\BackupFailedException;
+use Hifz\Exceptions\RestoreFailedException;
 use PDO;
 use PDOException;
 
@@ -49,13 +50,77 @@ final class SqliteDumper implements DatabaseDumper
             throw new BackupFailedException(sprintf('The dump [%s] is missing.', $dumpPath));
         }
 
-        if (! @copy($dumpPath, $this->databasePath)) {
+        // A SQLite backup is the database file itself, so a restore is a file
+        // copy: nothing inside it is read on the way in. A file that is not a
+        // database, or one that is damaged, would be copied over the live
+        // database and only discovered when the application tried to read it.
+        // So it is opened here first, while the live file is still untouched.
+        $this->assertRestorable($dumpPath);
+
+        // Written beside the database and renamed into place, so a copy that
+        // stops halfway (a full disk) leaves the old file where it was.
+        $temporary = $this->databasePath.'.hifz-restore';
+
+        if (! @copy($dumpPath, $temporary)) {
+            @unlink($temporary);
+
             throw new BackupFailedException(
                 sprintf('Could not write the SQLite database back to [%s].', $this->databasePath),
             );
         }
 
+        if (! @rename($temporary, $this->databasePath)) {
+            @unlink($temporary);
+
+            throw new BackupFailedException(
+                sprintf('Could not replace the SQLite database at [%s].', $this->databasePath),
+            );
+        }
+
         return 1;
+    }
+
+    /**
+     * Refuse a file that SQLite would not open, before it can replace anything.
+     */
+    private function assertRestorable(string $dumpPath): void
+    {
+        $handle = @fopen($dumpPath, 'rb');
+        $header = $handle === false ? '' : (string) fread($handle, 16);
+
+        if (is_resource($handle)) {
+            fclose($handle);
+        }
+
+        if ($header !== "SQLite format 3\0") {
+            throw new RestoreFailedException(sprintf(
+                'The dump [%s] is not a SQLite database: it does not start with a SQLite header.',
+                basename($dumpPath),
+            ));
+        }
+
+        try {
+            $pdo = new PDO('sqlite:'.$dumpPath, null, null, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY,
+            ]);
+            $check = $pdo->query('PRAGMA quick_check');
+            $result = $check === false ? 'unreadable' : (string) $check->fetchColumn();
+        } catch (PDOException $e) {
+            throw new RestoreFailedException(sprintf(
+                'The dump [%s] cannot be opened as a SQLite database: %s',
+                basename($dumpPath),
+                $e->getMessage(),
+            ));
+        }
+
+        if (strtolower($result) !== 'ok') {
+            throw new RestoreFailedException(sprintf(
+                'The dump [%s] is a damaged SQLite database (%s).',
+                basename($dumpPath),
+                $result,
+            ));
+        }
     }
 
     public function tableCount(): int
