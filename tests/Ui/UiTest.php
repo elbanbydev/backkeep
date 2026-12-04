@@ -166,3 +166,10 @@ it('sends the admin to the protected copy after a restore and deletes it only on
 it('shows an empty protected page when nothing was restored', function (): void {
     $this->get('/hifz/protected')->assertOk()->assertSee('No protected copies');
 });
+
+it('ships with the sign-in middleware on by default', function (): void {
+    $default = require __DIR__.'/../../config/hifz.php';
+
+    expect($default['ui']['middleware'])->toContain('auth')
+        ->and($default['ui']['enabled'])->toBeFalse();
+});

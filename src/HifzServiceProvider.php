@@ -107,10 +107,10 @@ final class HifzServiceProvider extends ServiceProvider
             return;
         }
 
-        $middleware = config('hifz.ui.middleware', ['web']);
+        $middleware = config('hifz.ui.middleware', ['web', 'auth']);
         $prefix = (string) config('hifz.ui.prefix', 'hifz');
 
-        Route::middleware(is_array($middleware) ? $middleware : ['web'])
+        Route::middleware(is_array($middleware) ? $middleware : ['web', 'auth'])
             ->prefix($prefix)
             ->group(__DIR__.'/../routes/hifz-ui.php');
     }

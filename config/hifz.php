@@ -340,8 +340,11 @@ return [
     | detail page with its log, restore with a typed confirmation, and a
     | settings page in six tabs.
     |
-    | Put it behind your own auth middleware. The package cannot know how your
-    | application signs people in, and these pages can download a database.
+    | The default is ['web', 'auth']: the pages can restore and delete backups
+    | and download a database, so they are closed to anyone who is not signed
+    | in. Add your own gate, for example 'can:manage-backups'. The package
+    | cannot know how your application signs people in; if you have no 'auth'
+    | middleware, define one before turning the UI on.
     |
     | Settings saved in the UI are written to a JSON file in storage, not to
     | your .env: the config file stays the source of truth, and a saved value
@@ -352,7 +355,7 @@ return [
     'ui' => [
         'enabled' => (bool) env('HIFZ_UI_ENABLED', false),
         'prefix' => env('HIFZ_UI_PREFIX', 'hifz'),
-        'middleware' => ['web'],
+        'middleware' => ['web', 'auth'],
         'per_page' => (int) env('HIFZ_UI_PER_PAGE', 20),
         'title' => env('HIFZ_UI_TITLE', 'Hifz backups'),
         'settings_path' => env('HIFZ_UI_SETTINGS_PATH'),
