@@ -67,7 +67,22 @@ return [
         ],
 
         /*
-         | Any Laravel filesystem disk: s3, spaces, r2, b2, a second local
+         | Any number of named disks, in the order you want them tried.
+         |
+         | 'disks' => [
+         |     's3' => ['disk' => 's3', 'path' => 'hifz', 'attempts' => 3],
+         |     'r2' => ['disk' => 'r2', 'path' => 'hifz'],
+         | ],
+         |
+         | Each entry becomes a destination named after its key. A disk that
+         | fails three times in a row no longer stops the backup: the next
+         | destination still receives the file.
+         */
+
+        'disks' => [],
+
+        /*
+         | One Laravel filesystem disk: s3, spaces, r2, b2, a second local
          | disk. Nothing cloud specific lives in this package, the disk
          | configuration in your own config/filesystems.php decides.
          */
