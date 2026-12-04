@@ -152,6 +152,21 @@ final class HifzManager
         $protected = null;
 
         try {
+            // The artifact comes down and is checked first: a download that
+            // fails, or bytes that are not the ones that were stored, must not
+            // cost a protected copy, a maintenance window or a single row.
+            $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-restore-'.bin2hex(random_bytes(6));
+
+            if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
+                throw new RestoreFailedException(sprintf('Could not create the working directory [%s].', $workDirectory));
+            }
+
+            $local = $this->pullArtifact($backup, $workDirectory);
+            $steps[] = 'Copied the backup down from '.($backup->destination ?? 'the primary destination').'.';
+
+            $this->verifyChecksum($backup, $local);
+            $steps[] = 'Checksum matched.';
+
             // The whole live state, files and database, before anything is
             // replaced, and in a place nothing else in the package deletes
             // from. If it cannot be taken, the restore does not start.
@@ -176,15 +191,6 @@ final class HifzManager
             }
 
             event(new RestoreStarted($backup));
-
-            $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-restore-'.bin2hex(random_bytes(6));
-
-            if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
-                throw new RestoreFailedException(sprintf('Could not create the working directory [%s].', $workDirectory));
-            }
-
-            $local = $this->pullArtifact($backup, $workDirectory);
-            $steps[] = 'Copied the backup down from '.($backup->destination ?? 'the primary destination').'.';
 
             $applied = $this->applyLocalArtifact($local, $restoreType, $workDirectory);
             $steps = array_merge($steps, $applied['steps']);
@@ -400,18 +406,8 @@ final class HifzManager
             $local = $this->pullArtifact($backup, $workDirectory);
             $steps[] = 'Would copy the backup down from '.($backup->destination ?? 'the primary destination').'.';
 
-            if ($backup->checksum !== null && $backup->checksum !== '') {
-                $actual = Checksum::ofFile($local);
-
-                if (! hash_equals((string) $backup->checksum, $actual)) {
-                    throw new RestoreFailedException(
-                        'The stored backup does not match the checksum taken when it was written. '
-                        .'Refusing to restore a file that changed.',
-                    );
-                }
-
-                $steps[] = 'Checksum matched.';
-            }
+            $this->verifyChecksum($backup, $local);
+            $steps[] = 'Checksum matched.';
 
             if (str_ends_with($local, '.enc')) {
                 $key = (string) $this->config->get('hifz.archive.encryption.key', '');
@@ -684,6 +680,25 @@ final class HifzManager
     private function type(BackupType|string $type): BackupType
     {
         return $type instanceof BackupType ? $type : BackupType::fromInput($type);
+    }
+
+    /**
+     * A restore applies whatever bytes came down. If they are not the bytes
+     * that were stored, the database is replaced with damage, so a backup with
+     * a checksum is checked before anything is unpacked.
+     */
+    private function verifyChecksum(Backup $backup, string $localPath): void
+    {
+        if ($backup->checksum === null || $backup->checksum === '') {
+            return;
+        }
+
+        if (! hash_equals((string) $backup->checksum, Checksum::ofFile($localPath))) {
+            throw new RestoreFailedException(
+                'The stored backup does not match the checksum taken when it was written. '
+                .'Refusing to restore a file that changed. Nothing was replaced.',
+            );
+        }
     }
 
     private function pullArtifact(Backup $backup, string $workDirectory): string

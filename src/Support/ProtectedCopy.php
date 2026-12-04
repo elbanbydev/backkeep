@@ -45,7 +45,7 @@ final class ProtectedCopy
      * Take the copy. Throws when it cannot be taken: a restore that has no way
      * back is not allowed to start.
      *
-     * @return array{name:string, path:string, size:int, created_at:string, files:int, statements:int, reason:string}
+     * @return array{name:string, path:string, size:int, created_at:string, files:int, statements:int, reason:string, checksum:string}
      */
     public function create(string $reason = 'pre-restore', ?int $restoreBackupId = null): array
     {
@@ -89,6 +89,7 @@ final class ProtectedCopy
                 'name' => $name,
                 'path' => $target,
                 'size' => $size === false ? 0 : $size,
+                'checksum' => (string) hash_file('sha256', $target),
                 'created_at' => date('c'),
                 'files' => $result['files'],
                 'statements' => $statements,
@@ -113,7 +114,7 @@ final class ProtectedCopy
     }
 
     /**
-     * @return list<array{name:string, path:string, size:int, created_at:string, files:int, statements:int, reason:string}>
+     * @return list<array{name:string, path:string, size:int, created_at:string, files:int, statements:int, reason:string, checksum:string}>
      */
     public function all(): array
     {
@@ -139,7 +140,7 @@ final class ProtectedCopy
     }
 
     /**
-     * @return array{name:string, path:string, size:int, created_at:string, files:int, statements:int, reason:string}|null
+     * @return array{name:string, path:string, size:int, created_at:string, files:int, statements:int, reason:string, checksum:string}|null
      */
     public function find(string $name): ?array
     {
@@ -172,6 +173,17 @@ final class ProtectedCopy
 
         if (! @copy($meta['path'], $target)) {
             throw new RestoreFailedException(sprintf('Could not read the protected copy [%s].', $meta['path']));
+        }
+
+        // Recovery from a damaged copy would replace live data with damage.
+        if ($meta['checksum'] !== '' && ! hash_equals($meta['checksum'], (string) hash_file('sha256', $target))) {
+            @unlink($target);
+
+            throw new RestoreFailedException(sprintf(
+                'The protected copy [%s] no longer matches the checksum taken when it was written. It is still in [%s]; nothing was restored from it.',
+                $meta['name'],
+                $this->directory(),
+            ));
         }
 
         return $target;
@@ -210,7 +222,7 @@ final class ProtectedCopy
     }
 
     /**
-     * @return array{name:string, path:string, size:int, created_at:string, files:int, statements:int, reason:string}|null
+     * @return array{name:string, path:string, size:int, created_at:string, files:int, statements:int, reason:string, checksum:string}|null
      */
     private function read(string $sidecar): ?array
     {
@@ -234,6 +246,7 @@ final class ProtectedCopy
             'files' => (int) ($decoded['files'] ?? 0),
             'statements' => (int) ($decoded['statements'] ?? 0),
             'reason' => (string) ($decoded['reason'] ?? ''),
+            'checksum' => (string) ($decoded['checksum'] ?? ''),
         ];
     }
 

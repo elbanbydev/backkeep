@@ -74,7 +74,7 @@ it('does not start a restore when the protected copy cannot be taken', function 
         ->and($marker['protected_name'] ?? null)->toBeNull();
 });
 
-it('comes back online and leaves a marker when the restore fails', function (): void {
+it('fails before taking anything when the stored artifact is gone', function (): void {
     $backup = Hifz::run('database');
 
     $destinations = app(DestinationResolver::class)->all();
@@ -85,11 +85,13 @@ it('comes back online and leaves a marker when the restore fails', function (): 
 
     $marker = app(RestoreState::class)->read();
 
+    // Nothing was read, nothing was replaced, and no protected copy was spent
+    // on a restore that could never have started.
     expect(app()->isDownForMaintenance())->toBeFalse()
         ->and($marker)->toBeArray()
         ->and($marker['failed'])->toBeTrue()
-        ->and($marker['protected_name'])->toBeString()
-        ->and(is_file((string) $marker['protected_path']))->toBeTrue();
+        ->and($marker['protected_name'] ?? null)->toBeNull()
+        ->and(app(ProtectedCopy::class)->all())->toBe([]);
 });
 
 it('lifts maintenance and clears the marker with hifz:recover', function (): void {
