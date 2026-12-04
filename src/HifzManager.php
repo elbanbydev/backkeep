@@ -24,11 +24,16 @@ use Hifz\Models\Backup;
 use Hifz\Support\Checksum;
 use Hifz\Support\Encrypter;
 use Hifz\Support\FileTree;
+use Hifz\Support\OperationLock;
+use Hifz\Support\ProtectedCopy;
+use Hifz\Support\RestoreState;
 use Hifz\Support\Retention;
+use Hifz\Support\StatementSplitter;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Artisan;
 
 /**
  * The package's front door: what a developer calls from a controller, a
@@ -45,11 +50,20 @@ final class HifzManager
         private readonly Archiver $archiver,
         private readonly Dispatcher $bus,
         private readonly Application $app,
+        private readonly OperationLock $lock,
+        private readonly RestoreState $state,
+        private readonly ProtectedCopy $protected,
     ) {}
 
     public function run(BackupType|string $type = BackupType::Full, ?string $environment = null): Backup
     {
-        return $this->runner->run($this->type($type), $environment);
+        $this->lock->acquire((int) $this->config->get('hifz.lock_seconds', 3600));
+
+        try {
+            return $this->runner->run($this->type($type), $environment);
+        } finally {
+            $this->lock->release();
+        }
     }
 
     /**
@@ -125,21 +139,219 @@ final class HifzManager
             );
         }
 
-        event(new RestoreStarted($backup));
+        $this->lock->acquire((int) $this->config->get('hifz.lock_seconds', 3600));
 
-        $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-restore-'.bin2hex(random_bytes(6));
-
-        if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
-            throw new RestoreFailedException(sprintf('Could not create the working directory [%s].', $workDirectory));
-        }
-
+        $maintenance = (bool) $this->config->get('hifz.restore.maintenance_mode', true);
+        $wentDown = false;
+        $workDirectory = '';
         $steps = [];
         $statements = 0;
         $files = 0;
+        $protected = null;
+
+        try {
+            // The whole live state, files and database, before anything is
+            // replaced, and in a place nothing else in the package deletes
+            // from. If it cannot be taken, the restore does not start.
+            if ((bool) $this->config->get('hifz.restore.safety_backup', true)) {
+                $protected = $this->protected->create('pre-restore', (int) $backup->getKey());
+                $steps[] = sprintf('Protected copy of the live state taken: %s.', $protected['name']);
+            }
+
+            // Written before the application goes offline, so a process that
+            // dies here leaves a note behind instead of a silent half-restore.
+            $this->state->start(
+                (int) $backup->getKey(),
+                $backup->name,
+                $restoreType->value,
+                $protected,
+                $maintenance,
+            );
+
+            if ($maintenance) {
+                Artisan::call('down', ['--render' => 'errors::503']);
+                $wentDown = true;
+            }
+
+            event(new RestoreStarted($backup));
+
+            $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-restore-'.bin2hex(random_bytes(6));
+
+            if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
+                throw new RestoreFailedException(sprintf('Could not create the working directory [%s].', $workDirectory));
+            }
+
+            $local = $this->pullArtifact($backup, $workDirectory);
+            $steps[] = 'Copied the backup down from '.($backup->destination ?? 'the primary destination').'.';
+
+            $applied = $this->applyLocalArtifact($local, $restoreType, $workDirectory);
+            $steps = array_merge($steps, $applied['steps']);
+            $statements = $applied['statements'];
+            $files = $applied['files'];
+
+            $this->state->finish();
+
+            event(new RestoreCompleted($backup));
+
+            return new RestoreResult(
+                (int) $backup->getKey(),
+                $restoreType,
+                $steps,
+                $statements,
+                $files,
+                $protected['name'] ?? null,
+            );
+        } catch (\Throwable $exception) {
+            // Keep the marker: it is the only record of what was being
+            // restored when the data ended up in the state it is in.
+            $this->state->fail($exception->getMessage());
+
+            event(new RestoreFailed($backup));
+
+            throw new RestoreFailedException($exception->getMessage(), 0, $exception);
+        } finally {
+            if ($workDirectory !== '') {
+                $this->removeDirectory($workDirectory);
+            }
+
+            // Whatever happened above, the application does not stay offline
+            // because of this package.
+            if ($wentDown) {
+                Artisan::call('up');
+            }
+
+            $this->lock->release();
+        }
+    }
+
+    /**
+     * Put data back from an artifact on disk, with no row and no destination
+     * involved. This is the path recovery uses, so it can restore from a
+     * throwaway copy of the protected archive and leave the original alone.
+     */
+    public function restoreFromArtifact(string $artifactPath, RestoreType|string $type = RestoreType::Full): RestoreResult
+    {
+        $restoreType = $type instanceof RestoreType ? $type : RestoreType::fromInput($type);
+
+        if (! is_file($artifactPath)) {
+            throw new RestoreFailedException(sprintf('There is no file at [%s] to restore from.', $artifactPath));
+        }
+
+        // A dead restore may still hold the lock: recovery is exactly the
+        // moment to take it back rather than wait an hour for it to expire.
+        $this->lock->forceRelease();
+        $this->lock->acquire((int) $this->config->get('hifz.lock_seconds', 3600));
+
+        $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-recover-'.bin2hex(random_bytes(6));
+
+        try {
+            if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
+                throw new RestoreFailedException(sprintf('Could not create the working directory [%s].', $workDirectory));
+            }
+
+            $applied = $this->applyLocalArtifact($artifactPath, $restoreType, $workDirectory);
+
+            return new RestoreResult(0, $restoreType, $applied['steps'], $applied['statements'], $applied['files']);
+        } finally {
+            $this->removeDirectory($workDirectory);
+            $this->lock->release();
+        }
+    }
+
+    /**
+     * Everything a restore does once the artifact is on local disk.
+     *
+     * @return array{steps:list<string>, statements:int, files:int}
+     */
+    private function applyLocalArtifact(string $local, RestoreType $restoreType, string $workDirectory): array
+    {
+        $steps = [];
+
+        if (str_ends_with($local, '.enc')) {
+            $key = (string) $this->config->get('hifz.archive.encryption.key', '');
+            $decrypted = $local.'.plain';
+            (new Encrypter($key))->decrypt($local, $decrypted);
+            @unlink($local);
+            $local = $decrypted;
+            $steps[] = 'Decrypted the backup.';
+        }
+
+        $extractedDirectory = null;
+        $sqlPath = null;
+
+        if ($this->isZip($local)) {
+            $extractedDirectory = $workDirectory.'/extracted';
+
+            if (! @mkdir($extractedDirectory, 0775, true) && ! is_dir($extractedDirectory)) {
+                throw new RestoreFailedException('Could not create the extraction directory.');
+            }
+
+            $entries = $this->archiver->extract($local, $extractedDirectory);
+            $steps[] = sprintf('Unpacked %d files.', $entries);
+            $sqlPath = $this->findSql($extractedDirectory);
+        } elseif (str_ends_with($local, '.sql')) {
+            $sqlPath = $local;
+        }
+
+        $statements = 0;
+        $files = 0;
+
+        if ($restoreType->includesDatabase()) {
+            if ($sqlPath === null) {
+                throw new RestoreFailedException('This backup has no database dump in it.');
+            }
+
+            $statements = $this->dumpers->make()->restore($sqlPath);
+            $steps[] = sprintf('Database restored: %d statements.', $statements);
+        }
+
+        if ($restoreType->includesFiles()) {
+            if ($extractedDirectory === null) {
+                throw new RestoreFailedException('This backup has no files in it.');
+            }
+
+            $files = FileTree::copy(
+                $extractedDirectory,
+                $this->app->basePath(),
+                $sqlPath === null ? [] : [basename($sqlPath)],
+            );
+            $steps[] = sprintf('Files restored: %d.', $files);
+        }
+
+        return ['steps' => $steps, 'statements' => $statements, 'files' => $files];
+    }
+
+    /**
+     * What a restore would do, without doing it.
+     *
+     * @return array{backup:int, name:string, type:string, files:int, statements:int, steps:list<string>}
+     */
+    public function restorePreview(int $id, RestoreType|string $type = RestoreType::Full): array
+    {
+        $restoreType = $type instanceof RestoreType ? $type : RestoreType::fromInput($type);
+        $backup = Backup::query()->find($id);
+
+        if (! $backup instanceof Backup) {
+            throw new RestoreFailedException(sprintf('There is no backup with id %d.', $id));
+        }
+
+        if (! $backup->isCompleted()) {
+            throw new RestoreFailedException(sprintf('Backup %s is %s.', $backup->name, $backup->status->value));
+        }
+
+        $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-preview-'.bin2hex(random_bytes(6));
+
+        if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
+            throw new RestoreFailedException('Could not create a working directory for the preview.');
+        }
+
+        $steps = [];
+        $files = 0;
+        $statements = 0;
 
         try {
             $local = $this->pullArtifact($backup, $workDirectory);
-            $steps[] = 'Copied the backup down from '.($backup->destination ?? 'the primary destination').'.';
+            $steps[] = 'Would copy the backup down from '.($backup->destination ?? 'the primary destination').'.';
 
             if ($backup->checksum !== null && $backup->checksum !== '') {
                 $actual = Checksum::ofFile($local);
@@ -160,55 +372,44 @@ final class HifzManager
                 (new Encrypter($key))->decrypt($local, $decrypted);
                 @unlink($local);
                 $local = $decrypted;
-                $steps[] = 'Decrypted the backup.';
+                $steps[] = 'Would decrypt the backup.';
             }
 
-            $extractedDirectory = null;
+            $extracted = $workDirectory.'/extracted';
             $sqlPath = null;
 
             if ($this->isZip($local)) {
-                $extractedDirectory = $workDirectory.'/extracted';
-
-                if (! @mkdir($extractedDirectory, 0775, true) && ! is_dir($extractedDirectory)) {
-                    throw new RestoreFailedException('Could not create the extraction directory.');
+                if (! @mkdir($extracted, 0775, true) && ! is_dir($extracted)) {
+                    throw new RestoreFailedException('Could not unpack the archive for the preview.');
                 }
 
-                $entries = $this->archiver->extract($local, $extractedDirectory);
-                $steps[] = sprintf('Unpacked %d files.', $entries);
-                $sqlPath = $this->findSql($extractedDirectory);
+                $files = $this->archiver->extract($local, $extracted);
+                $sqlPath = $this->findSql($extracted);
+                $steps[] = sprintf('Would unpack %d files.', $files);
             } elseif (str_ends_with($local, '.sql')) {
                 $sqlPath = $local;
             }
 
-            if ($restoreType->includesDatabase()) {
-                if ($sqlPath === null) {
-                    throw new RestoreFailedException('This backup has no database dump in it.');
-                }
-
-                $statements = $this->dumpers->make()->restore($sqlPath);
-                $steps[] = sprintf('Database restored: %d statements.', $statements);
+            if ($restoreType->includesDatabase() && $sqlPath !== null) {
+                $sql = (string) file_get_contents($sqlPath);
+                $statements = count(StatementSplitter::split($sql));
+                $steps[] = sprintf('Would run %d SQL statements.', $statements);
+            } elseif ($restoreType->includesDatabase()) {
+                $steps[] = 'This backup has no database dump in it.';
             }
 
             if ($restoreType->includesFiles()) {
-                if ($extractedDirectory === null) {
-                    throw new RestoreFailedException('This backup has no files in it.');
-                }
-
-                $files = FileTree::copy(
-                    $extractedDirectory,
-                    $this->app->basePath(),
-                    $sqlPath === null ? [] : [basename($sqlPath)],
-                );
-                $steps[] = sprintf('Files restored: %d.', $files);
+                $steps[] = sprintf('Would copy %d files over the application root.', $files);
             }
 
-            event(new RestoreCompleted($backup));
-
-            return new RestoreResult((int) $backup->getKey(), $restoreType, $steps, $statements, $files);
-        } catch (\Throwable $exception) {
-            event(new RestoreFailed($backup));
-
-            throw new RestoreFailedException($exception->getMessage(), 0, $exception);
+            return [
+                'backup' => (int) $backup->getKey(),
+                'name' => $backup->name,
+                'type' => $restoreType->value,
+                'files' => $files,
+                'statements' => $statements,
+                'steps' => $steps,
+            ];
         } finally {
             $this->removeDirectory($workDirectory);
         }

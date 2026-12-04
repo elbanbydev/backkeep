@@ -55,7 +55,13 @@ final class BackupRunner
 
         $startedAt = now();
         $startedMicro = microtime(true);
-        $artifact = $this->nameArtifact($type, $startedAt, $compressed, $encrypted);
+        $artifact = $this->nameArtifact(
+            $type,
+            $startedAt,
+            $compressed,
+            $encrypted,
+            $environment === 'pre-restore' ? 'pre-restore' : null,
+        );
 
         $backup = Backup::query()->create([
             'name' => $artifact['name'],
@@ -140,12 +146,14 @@ final class BackupRunner
         \DateTimeInterface $startedAt,
         bool $compressed,
         bool $encrypted,
+        ?string $label = null,
     ): array {
-        $artifact = ArtifactNamer::for($type, $startedAt, $compressed, $encrypted);
+        $artifact = ArtifactNamer::for($type, $startedAt, $compressed, $encrypted, $label);
         $counter = 2;
 
         while (Backup::query()->where('name', $artifact['name'])->exists()) {
-            $artifact = ArtifactNamer::for($type, $startedAt, $compressed, $encrypted, (string) $counter);
+            $suffix = $label === null ? (string) $counter : $label.'-'.$counter;
+            $artifact = ArtifactNamer::for($type, $startedAt, $compressed, $encrypted, $suffix);
             $counter++;
         }
 
