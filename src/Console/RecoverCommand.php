@@ -60,23 +60,37 @@ final class RecoverCommand extends Command
         }
 
         if ((bool) $this->option('restore-safety')) {
-            return $this->restoreProtected($hifz, $protected, $marker);
+            $status = $this->restoreProtected($hifz, $protected, $marker);
+
+            // One command is the point: once the state is back, the site is
+            // too. A failed recovery leaves everything as it was, marker and
+            // maintenance mode included, so it can be run again.
+            if ($status === self::SUCCESS) {
+                $this->lift($state, $lock);
+            }
+
+            return $status;
         }
 
         if ((bool) $this->option('lift')) {
-            if (app()->isDownForMaintenance()) {
-                Artisan::call('up');
-            }
-
-            $state->clear();
-            $lock->forceRelease();
-
-            $this->info('The application is back up, the restore marker is cleared and the lock is released.');
+            $this->lift($state, $lock);
 
             return self::SUCCESS;
         }
 
         return $this->report($marker);
+    }
+
+    private function lift(RestoreState $state, OperationLock $lock): void
+    {
+        if (app()->isDownForMaintenance()) {
+            Artisan::call('up');
+        }
+
+        $state->clear();
+        $lock->forceRelease();
+
+        $this->info('The application is back up, the restore marker is cleared and the lock is released.');
     }
 
     /**

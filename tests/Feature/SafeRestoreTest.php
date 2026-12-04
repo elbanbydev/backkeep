@@ -143,7 +143,10 @@ it('recovers from a throwaway copy and leaves the protected copy alone', functio
     $after = app(ProtectedCopy::class)->find($copy['name']);
 
     expect($after)->not->toBeNull()
-        ->and((int) $after['size'])->toBe($sizeBefore);
+        ->and((int) $after['size'])->toBe($sizeBefore)
+        // One command: the marker is cleared and the site is back up too.
+        ->and(app(RestoreState::class)->read())->toBeNull()
+        ->and(app()->isDownForMaintenance())->toBeFalse();
 });
 
 it('deletes a protected copy only when asked, and never through retention', function (): void {
