@@ -17,6 +17,7 @@ use Hifz\Exceptions\HifzException;
 use Hifz\Models\Backup;
 use Hifz\Notifications\Notifier;
 use Hifz\Support\ArtifactNamer;
+use Hifz\Support\Checksum;
 use Hifz\Support\Encrypter;
 use Hifz\Support\PathResolver;
 use Hifz\Support\Retention;
@@ -84,6 +85,7 @@ final class BackupRunner
             [$destinationName, $location, $locations] = $this->store($backup, $localArtifact, $artifact['file']);
 
             $size = filesize($localArtifact);
+            $checksum = Checksum::ofFile($localArtifact);
 
             $backup->forceFill([
                 'status' => BackupStatus::Completed->value,
@@ -91,6 +93,7 @@ final class BackupRunner
                 'path' => $location,
                 'locations' => $locations,
                 'size' => $size === false ? null : $size,
+                'checksum' => $checksum,
                 'finished_at' => now(),
                 'duration_ms' => (int) round((microtime(true) - $startedMicro) * 1000),
                 'error' => null,

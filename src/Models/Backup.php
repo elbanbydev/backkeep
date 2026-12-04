@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $path
  * @property array<string, string>|null $locations
  * @property int|null $size
+ * @property string|null $checksum
  * @property int|null $duration_ms
  * @property string|null $error
  * @property Carbon|null $started_at

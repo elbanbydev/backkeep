@@ -21,6 +21,7 @@ use Hifz\Exceptions\HifzException;
 use Hifz\Exceptions\RestoreFailedException;
 use Hifz\Jobs\RunBackupJob;
 use Hifz\Models\Backup;
+use Hifz\Support\Checksum;
 use Hifz\Support\Encrypter;
 use Hifz\Support\FileTree;
 use Hifz\Support\Retention;
@@ -139,6 +140,19 @@ final class HifzManager
         try {
             $local = $this->pullArtifact($backup, $workDirectory);
             $steps[] = 'Copied the backup down from '.($backup->destination ?? 'the primary destination').'.';
+
+            if ($backup->checksum !== null && $backup->checksum !== '') {
+                $actual = Checksum::ofFile($local);
+
+                if (! hash_equals((string) $backup->checksum, $actual)) {
+                    throw new RestoreFailedException(
+                        'The stored backup does not match the checksum taken when it was written. '
+                        .'Refusing to restore a file that changed.',
+                    );
+                }
+
+                $steps[] = 'Checksum matched.';
+            }
 
             if (str_ends_with($local, '.enc')) {
                 $key = (string) $this->config->get('hifz.archive.encryption.key', '');
