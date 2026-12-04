@@ -192,6 +192,10 @@ it('keeps the backup list intact when a database restore runs', function (): voi
 it('is not left locked when the cache store lives in the database that was restored', function (): void {
     config()->set('cache.default', 'database');
     config()->set('cache.stores.database.connection', 'testing');
+    config()->set('cache.stores.database.lock_connection', 'testing');
+    app('cache')->forgetDriver('database');
+    app()->forgetInstance(Hifz\Support\OperationLock::class);
+    app()->forgetInstance(Hifz\HifzManager::class);
 
     Schema::create('cache', function ($table): void {
         $table->string('key')->primary();
