@@ -20,10 +20,13 @@ final class Notifier
     public function __construct(
         private readonly Repository $config,
         private readonly Mailer $mailer,
+        private readonly WebhookNotifier $webhooks,
     ) {}
 
     public function completed(Backup $backup): void
     {
+        $this->webhooks->completed($backup);
+
         if (! $this->enabled() || ! (bool) $this->config->get('hifz.notifications.mail.on_success', true)) {
             return;
         }
@@ -57,6 +60,8 @@ final class Notifier
 
     public function failed(Backup $backup): void
     {
+        $this->webhooks->failed($backup);
+
         if (! $this->enabled() || ! (bool) $this->config->get('hifz.notifications.mail.on_failure', true)) {
             return;
         }
