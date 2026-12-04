@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\View as ViewFactory;
 
 /**
- * Six tabs over the configuration, with the parts that are safe to change from
+ * Eight tabs over the configuration, with the parts that are safe to change from
  * a browser saved to a JSON file instead of rewritten into your .env.
  */
 final class SettingsController
@@ -20,7 +20,7 @@ final class SettingsController
     /**
      * @var list<string>
      */
-    public const TABS = ['general', 'database', 'files', 'destinations', 'retention', 'notifications'];
+    public const TABS = ['general', 'database', 'files', 'destinations', 'retention', 'notifications', 'restore', 'advanced'];
 
     public function __construct(private readonly SettingsStore $settings) {}
 

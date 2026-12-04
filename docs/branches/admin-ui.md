@@ -22,9 +22,13 @@ Off by default.
   Rollback and delete both need the copy name typed exactly. Nothing is ever
   deleted automatically, and a rollback restores from a throwaway copy, so the
   protected one is never changed.
-- `GET {prefix}/settings/{tab}` — six tabs: General, Database, Files,
+- `GET {prefix}/settings/{tab}` — eight tabs: General, Database, Files,
   Destinations, Retention (with the schedule and the stale-after threshold),
-  Notifications.
+  Notifications, Restore, Advanced. Every option in `config/hifz.php` is
+  editable here except secrets (FTP login, encryption key, webhook URLs, named
+  disks) and the values fixed at boot (routes, middleware, table names), which
+  Advanced shows read only. Paths, numbers and choices are validated, and
+  encryption cannot be switched on without a key in config.
 
 ## Where settings are saved
 

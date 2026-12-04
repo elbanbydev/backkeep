@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 - 2026-12-04
+
+- Every option in `config/hifz.php` can now be seen and changed in the admin UI, apart from secrets (FTP login, encryption key, webhook URLs, named disks) and values fixed at boot (routes, middleware, table names), which stay in config and show read only. New Restore tab (including `drop_unknown_tables`) and an Advanced tab for rarely needed options (queue, lock, binaries, timeouts, temp path). Destinations are editable. Defaults are unchanged.
+- Saved values are validated (ranges, allowed words, include paths must exist, encryption needs a key in config). Saving one tab no longer drops values saved on another.
+
 ## 0.2.1 - 2026-12-04
 
 - `hifz.restore.drop_unknown_tables` (off by default, MySQL/MariaDB): a restore or rollback can also drop tables created after the backup, so the database ends up exactly as it was. `--dry-run` lists them.

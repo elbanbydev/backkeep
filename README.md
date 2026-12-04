@@ -303,5 +303,5 @@ HIFZ_UI_ENABLED=true
 ```
 
 Settings changed in the UI are saved to `storage/app/hifz/settings.json` and
-layered over the config, so `config/hifz.php` stays the source of truth. See
+layered over the config (every option except secrets and boot-time values has a field), so `config/hifz.php` stays the source of truth. See
 `docs/branches/admin-ui.md` for what it does and does not do.
