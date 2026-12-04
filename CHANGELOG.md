@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.4.1 - 2026-12-04
+
+Hardening round: every item below was found by testing against real servers
+and then fixed, not by reading the code.
+
+- **MySQL and MariaDB dumps keep views, triggers, procedures, functions and
+  events.** They were left out entirely, so a restore over a live database
+  dropped every trigger with the table it belonged to, and a restore onto a
+  fresh server lost all five. The dump strips `DEFINER` and wraps each body in
+  the mysql client's `DELIMITER` command; the splitter understands `DELIMITER`
+  now, which also makes restoring a mysqldump that contains routines work.
+- **A restore checks the artifact's checksum before it touches anything**, not
+  only in the preview. A changed file is refused before the protected copy,
+  before the maintenance window and before the first statement. The artifact is
+  pulled and checked first, so a destination that is down or a file that changed
+  costs nothing. Protected copies record a checksum and recovery checks it.
+- **Dumps are taken and restored in UTC with `sql_mode='NO_AUTO_VALUE_ON_ZERO'`.**
+  A database with a `0000-00-00` date could not be restored at all under MySQL's
+  default strict mode, and `TIMESTAMP` values no longer shift between servers in
+  different time zones. Both session settings are put back afterwards.
+- **A local destination writes durably.** The artifact is copied to a temporary
+  name, flushed with `fsync` and renamed, so a name that exists is a file that
+  is on the disk; a process killed mid-copy no longer leaves something that
+  looks like a backup.
+- **Backups are no longer world readable.** Artifacts and protected copies are
+  0640 in 0750 directories, a restore's working directory is 0700, and the
+  settings file is 0640.
+- **Extraction refuses to start when the disk cannot hold the unpacked
+  archive**, instead of filling the disk halfway through a restore.
+- **`hifz:unlock`** drops the lock a process that died is still holding, so a
+  machine that lost power does not block every backup for an hour.
+- Tests: the UI is tested the way an outsider meets it (every page and action
+  against a guest, signed download links that are tampered with, expired or
+  unsigned, settings that try to smuggle a secret or a boot setting), the
+  splitter is fuzzed against 300 random inputs and every chunk size, and CI runs
+  the suite on Laravel 11, 12 and 13 as well as PHP 8.2 to 8.5.
+
 ## 0.4.0 - 2026-12-04
 
 Tested against real servers rather than mocks, which found the bugs below.

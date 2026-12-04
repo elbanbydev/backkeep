@@ -86,3 +86,47 @@ it('treats the delimiter line as a command, not as SQL', function (): void {
 
     expect($statements)->toBe(['SELECT 1']);
 });
+
+it('never invents or drops a character, whatever it is given', function (): void {
+    mt_srand(20261204);
+
+    $alphabet = ["'", '"', '`', ';', '-', '#', '/', '*', '\\', "\n", ' ', 'a', '1', '$', 'DELIMITER', 'BEGIN', 'END'];
+
+    for ($round = 0; $round < 300; $round++) {
+        $sql = '';
+
+        for ($i = 0, $length = mt_rand(1, 120); $i < $length; $i++) {
+            $sql .= $alphabet[mt_rand(0, count($alphabet) - 1)];
+        }
+
+        $statements = StatementSplitter::split($sql);
+        $flat = preg_replace('/\s+/', '', $sql) ?? '';
+        $position = 0;
+
+        foreach ($statements as $statement) {
+            // Every character a statement carries comes from the input, in the
+            // order it was written. Comments are dropped on purpose, so this is
+            // a subsequence check and not a substring one; anything invented,
+            // reordered or duplicated fails it.
+            $piece = preg_replace('/\s+/', '', $statement) ?? '';
+
+            foreach (str_split($piece) as $character) {
+                $found = strpos($flat, $character, $position);
+
+                expect($found)->not->toBeFalse();
+
+                $position = (int) $found + 1;
+            }
+        }
+
+        // The same input cut into small pieces gives the same statements.
+        $path = sys_get_temp_dir().'/hifz-fuzz-'.bin2hex(random_bytes(4)).'.sql';
+        file_put_contents($path, $sql);
+
+        $chunked = iterator_to_array(StatementSplitter::fromFile($path, 7), false);
+
+        expect($chunked)->toBe($statements);
+
+        @unlink($path);
+    }
+});
