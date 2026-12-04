@@ -77,9 +77,33 @@ which half landed.
 php artisan hifz:recover --restore-safety --force
 ```
 
-That restores the copy taken before the failed restore, by its row when the row
-still exists and by the path recorded in the marker when it does not (a database
-restore replaces the very table those rows live in).
+## The protected copy
+
+Before any restore, whatever its type, the package takes a full copy of the
+current state (files and database) and stores it in `hifz.restore.safety_path`
+(env `HIFZ_RESTORE_SAFETY_PATH`, default `storage/hifz-protected`). Point it
+outside every backup destination. Restore, retention and `hifz:clean` never
+read, change or delete it. If the copy cannot be taken, the restore does not
+start.
+
+**Recovery never uses the original.** `hifz:recover --restore-safety --force`
+makes a throwaway working copy of the protected copy and restores from that. If
+that fails, it retries from a fresh throwaway copy, up to
+`hifz.restore.safety_retries` attempts (`HIFZ_RESTORE_SAFETY_RETRIES`, default
+3). The protected original stays untouched. If every attempt fails, the command
+says so and the original is still there.
+
+**After a successful restore** the result carries the protected copy's name.
+The package cannot ask a question by itself, so the admin (command line or UI)
+decides:
+
+```bash
+php artisan hifz:protected list
+php artisan hifz:protected delete <name>   # the only way a copy is deleted
+```
+
+Nothing deletes a protected copy automatically. A kept copy can be rolled back
+to later through the same recovery path.
 
 ## What it does not do
 

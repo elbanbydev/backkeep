@@ -54,25 +54,22 @@ final class RestoreState
     }
 
     /**
-     * @param  array{id:int, name:string, destination:string|null, path:string|null, size:int|null, type:string}|null  $safety
+     * @param  array{name:string, path:string, size:int}|null  $protected
      */
     public function start(
         int $backupId,
         string $backupName,
         string $type,
-        ?array $safety,
+        ?array $protected,
         bool $maintenance,
     ): void {
         $this->write([
             'backup_id' => $backupId,
             'backup_name' => $backupName,
             'type' => $type,
-            'safety_backup_id' => $safety['id'] ?? null,
-            'safety_backup_name' => $safety['name'] ?? null,
-            'safety_backup_destination' => $safety['destination'] ?? null,
-            'safety_backup_path' => $safety['path'] ?? null,
-            'safety_backup_size' => $safety['size'] ?? null,
-            'safety_backup_type' => $safety['type'] ?? null,
+            'protected_name' => $protected['name'] ?? null,
+            'protected_path' => $protected['path'] ?? null,
+            'protected_size' => $protected['size'] ?? null,
             'maintenance' => $maintenance,
             'started_at' => date('c'),
             'failed' => false,

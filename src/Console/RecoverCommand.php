@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace Hifz\Console;
 
-use Hifz\Enums\BackupStatus;
-use Hifz\Exceptions\RestoreFailedException;
 use Hifz\HifzManager;
-use Hifz\Models\Backup;
 use Hifz\Support\OperationLock;
+use Hifz\Support\ProtectedCopy;
 use Hifz\Support\RestoreState;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
@@ -17,66 +15,33 @@ use Illuminate\Support\Facades\Artisan;
  * What to run after a restore that never finished.
  *
  * It answers three questions without touching anything: is the application
- * still offline, what was being restored, and which backup holds the data as
- * it was before the restore started. Then it can put the site back up, or put
- * the data back from that backup.
+ * still offline, what was being restored, and which protected copy holds the
+ * state from before it started. Then it can put the site back up, or put the
+ * data back from that copy.
+ *
+ * The copy itself is never restored from: each attempt restores a throwaway
+ * copy of it, so a failed recovery leaves the original exactly as it was and
+ * the next attempt starts from a fresh one.
  */
 final class RecoverCommand extends Command
 {
     protected $signature = 'hifz:recover
         {--lift : Bring the application back up and clear the restore marker}
-        {--restore-safety : Restore the backup taken just before the restore that failed}
-        {--force : Confirm that the safety backup may replace live data}';
+        {--restore-safety : Put the state back from the protected copy taken before the restore}
+        {--force : Confirm that the protected copy may replace live data}';
 
     protected $description = 'Inspect and clean up after a restore that did not finish.';
 
-    public function handle(HifzManager $hifz, RestoreState $state, OperationLock $lock): int
-    {
+    public function handle(
+        HifzManager $hifz,
+        RestoreState $state,
+        OperationLock $lock,
+        ProtectedCopy $protected,
+    ): int {
         $marker = $state->read();
 
         if ((bool) $this->option('restore-safety')) {
-            if ($marker === null || ! isset($marker['safety_backup_name'])) {
-                $this->error('No pre-restore backup is recorded, so there is nothing to go back to.');
-
-                return self::FAILURE;
-            }
-
-            if (! (bool) $this->option('force')) {
-                $this->error(sprintf(
-                    'Restoring backup %s replaces live data. Add --force when you mean it.',
-                    (string) $marker['safety_backup_name'],
-                ));
-
-                return self::FAILURE;
-            }
-
-            $safety = $this->safetyBackup($marker);
-
-            if (! $safety instanceof Backup) {
-                $this->error('The recorded pre-restore backup cannot be found, on disk or in the database.');
-
-                return self::FAILURE;
-            }
-
-            try {
-                $result = $hifz->restore(
-                    (int) $safety->getKey(),
-                    (string) ($marker['type'] ?? 'full'),
-                    true,
-                );
-            } catch (RestoreFailedException $exception) {
-                $this->error($exception->getMessage());
-
-                return self::FAILURE;
-            }
-
-            $this->info(sprintf(
-                'Restored the pre-restore backup: %d statement(s), %d file(s).',
-                $result->statements,
-                $result->files,
-            ));
-
-            return self::SUCCESS;
+            return $this->restoreProtected($hifz, $protected, $marker);
         }
 
         if ((bool) $this->option('lift')) {
@@ -96,46 +61,65 @@ final class RecoverCommand extends Command
     }
 
     /**
-     * The row for the pre-restore backup, rebuilt from the marker when the
-     * restored database no longer has it: a database restore replaces the very
-     * table these rows live in.
-     *
-     * @param  array<string, mixed>  $marker
+     * @param  array<string, mixed>|null  $marker
      */
-    private function safetyBackup(array $marker): ?Backup
+    private function restoreProtected(HifzManager $hifz, ProtectedCopy $protected, ?array $marker): int
     {
-        $id = (int) ($marker['safety_backup_id'] ?? 0);
+        if ($marker === null || ! isset($marker['protected_name'])) {
+            $this->error('No protected copy is recorded, so there is nothing to go back to.');
 
-        if ($id > 0) {
-            $existing = Backup::query()->find($id);
+            return self::FAILURE;
+        }
 
-            if ($existing instanceof Backup) {
-                return $existing;
+        $name = (string) $marker['protected_name'];
+
+        if (! (bool) $this->option('force')) {
+            $this->error(sprintf(
+                'Restoring %s replaces live data. Add --force when you mean it.',
+                $name,
+            ));
+
+            return self::FAILURE;
+        }
+
+        $type = (string) ($marker['type'] ?? 'full');
+        $attempts = max(1, (int) config('hifz.restore.safety_retries', 3));
+        $lastMessage = 'unknown error';
+
+        for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+            $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-recovery-'.bin2hex(random_bytes(6));
+
+            try {
+                // A fresh throwaway copy every time: the protected archive is
+                // only ever read, so a failed attempt cannot damage the way back.
+                $copy = $protected->workingCopy($name, $workDirectory);
+                $result = $hifz->restoreFromArtifact($copy, $type);
+
+                $this->info(sprintf(
+                    'Recovered from the protected copy on attempt %d of %d: %d statement(s), %d file(s).',
+                    $attempt,
+                    $attempts,
+                    $result->statements,
+                    $result->files,
+                ));
+                $this->line(sprintf('The protected copy %s is untouched.', $name));
+
+                return self::SUCCESS;
+            } catch (\Throwable $exception) {
+                $lastMessage = $exception->getMessage();
+                $this->warn(sprintf('Attempt %d failed: %s', $attempt, $exception->getMessage()));
+            } finally {
+                $this->removeDirectory($workDirectory);
             }
         }
 
-        $name = $marker['safety_backup_name'] ?? null;
-        $path = $marker['safety_backup_path'] ?? null;
+        $this->error(sprintf(
+            'Every attempt failed. The protected copy is still at %s, so nothing is lost: %s',
+            $protected->directory().'/'.$name.'.zip',
+            $lastMessage,
+        ));
 
-        if (! is_string($name) || ! is_string($path) || $name === '' || $path === '') {
-            return null;
-        }
-
-        if (! is_file($path)) {
-            return null;
-        }
-
-        return Backup::query()->create([
-            'name' => $name,
-            'type' => (string) ($marker['safety_backup_type'] ?? 'full'),
-            'status' => BackupStatus::Completed->value,
-            'environment' => 'pre-restore',
-            'destination' => $marker['safety_backup_destination'] ?? null,
-            'path' => $path,
-            'size' => $marker['safety_backup_size'] ?? null,
-            'started_at' => now(),
-            'finished_at' => now(),
-        ]);
+        return self::FAILURE;
     }
 
     /**
@@ -166,17 +150,40 @@ final class RecoverCommand extends Command
             $this->line('  error:       '.((string) $marker['error']));
         }
 
-        if (($marker['safety_backup_id'] ?? null) !== null) {
-            $this->line('  backup taken before it: '.((string) ($marker['safety_backup_name'] ?? '?')).' (id '.((string) $marker['safety_backup_id']).')');
+        if (($marker['protected_name'] ?? null) !== null) {
+            $this->line('  protected copy: '.((string) $marker['protected_name']).' at '.((string) ($marker['protected_path'] ?? '?')));
         } else {
-            $this->line('  backup taken before it: none (hifz.restore.safety_backup was off)');
+            $this->line('  protected copy: none (hifz.restore.safety_backup was off)');
         }
 
         $this->newLine();
         $this->line('What you can do:');
-        $this->line('  php artisan hifz:recover --lift                      put the application back up');
-        $this->line('  php artisan hifz:recover --restore-safety --force    put the old data back');
+        $this->line('  php artisan hifz:recover --lift                       put the application back up');
+        $this->line('  php artisan hifz:recover --restore-safety --force     put the state back from the protected copy');
+        $this->line('  php artisan hifz:protected list                       see the copies and their sizes');
 
         return self::SUCCESS;
+    }
+
+    private function removeDirectory(string $directory): void
+    {
+        if ($directory === '' || ! is_dir($directory)) {
+            return;
+        }
+
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+
+        foreach ($iterator as $item) {
+            if (! $item instanceof \SplFileInfo) {
+                continue;
+            }
+
+            $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+        }
+
+        @rmdir($directory);
     }
 }

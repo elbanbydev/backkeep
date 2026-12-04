@@ -22,6 +22,8 @@ abstract class TestCase extends OrchestraTestCase
 
     protected string $restoreStateFile = '';
 
+    protected string $protectedDirectory = '';
+
     /**
      * @param  Application  $app
      */
@@ -32,6 +34,8 @@ abstract class TestCase extends OrchestraTestCase
 
             $this->databaseFile = sys_get_temp_dir().'/hifz-test-'.$suffix.'.sqlite';
             $this->backupDirectory = sys_get_temp_dir().'/hifz-backups-'.$suffix;
+            $this->restoreStateFile = sys_get_temp_dir().'/hifz-restore-'.$suffix.'.json';
+            $this->protectedDirectory = sys_get_temp_dir().'/hifz-protected-'.$suffix;
 
             if (! is_file($this->databaseFile)) {
                 touch($this->databaseFile);
@@ -48,6 +52,7 @@ abstract class TestCase extends OrchestraTestCase
 
         $app['config']->set('hifz.destinations.local.path', $this->backupDirectory);
         $app['config']->set('hifz.restore.state_path', $this->restoreStateFile);
+        $app['config']->set('hifz.restore.safety_path', $this->protectedDirectory);
         $app['config']->set('hifz.archive.temporary_path', sys_get_temp_dir());
         $app['config']->set('hifz.notifications.mail.enabled', false);
         $app['config']->set('hifz.retention.max_count', 10);
@@ -83,6 +88,7 @@ abstract class TestCase extends OrchestraTestCase
         }
 
         $this->removeDirectory($this->backupDirectory);
+        $this->removeDirectory($this->protectedDirectory);
     }
 
     protected function removeDirectory(string $directory): void
