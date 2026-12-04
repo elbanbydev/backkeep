@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use Hifz\Exceptions\RestoreFailedException;
 use Hifz\Facades\Hifz;
+use Hifz\Models\Backup;
+use Hifz\Support\Checksum;
 use Hifz\Tests\Integration\IntegrationTestCase;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -43,6 +47,16 @@ it('backs up and restores a live database with awkward data, a view and a large 
     foreach (['it_view'] as $view) {
         DB::statement('DROP VIEW IF EXISTS '.$view);
     }
+
+    // A rerun against the same server starts from the same place, not from
+    // whatever the last run left behind.
+    if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+        DB::statement('DROP TRIGGER IF EXISTS it_trg');
+        DB::statement('DROP PROCEDURE IF EXISTS it_proc');
+        DB::statement('DROP FUNCTION IF EXISTS it_double');
+        Schema::dropIfExists('it_audit');
+    }
+
     Schema::dropIfExists('it_late');
     Schema::dropIfExists('it_big');
     Schema::dropIfExists('it_edge');
@@ -141,4 +155,80 @@ it('backs up and restores a live database with awkward data, a view and a large 
 
         expect((int) DB::table('it_audit')->count())->toBe($audit + 1);
     }
+});
+
+it('refuses a dump that is garbage, and the protected copy brings the data back', function (): void {
+    Schema::dropIfExists('it_garbage');
+
+    Schema::create('it_garbage', function (Blueprint $t): void {
+        $t->id();
+        $t->string('label');
+    });
+
+    DB::table('it_garbage')->insert(['label' => 'before']);
+    $backup = Hifz::run('database');
+
+    // What a restore has to survive: a valid archive whose dump is not a dump.
+    // Nothing in it can be applied, so the client stops, but only after the
+    // protected copy has already been taken.
+    DB::table('it_garbage')->insert(['label' => 'after']);
+
+    $path = (string) $backup->path;
+    $zip = new ZipArchive;
+
+    expect($zip->open($path))->toBeTrue();
+
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $name = (string) $zip->getNameIndex($i);
+
+        if (str_ends_with($name, '.sql')) {
+            $zip->addFromString($name, "THIS IS NOT SQL AT ALL;\n");
+        }
+    }
+
+    $zip->close();
+
+    Backup::query()->whereKey($backup->getKey())->update(['checksum' => Checksum::ofFile($path)]);
+
+    expect(fn () => Hifz::restore((int) $backup->getKey(), 'database', true))
+        ->toThrow(RestoreFailedException::class);
+
+    expect(Artisan::call('hifz:recover', ['--restore-safety' => true, '--force' => true]))->toBe(0);
+
+    DB::purge();
+
+    expect(DB::table('it_garbage')->orderBy('id')->pluck('label')->all())->toBe(['before', 'after'])
+        ->and(app()->isDownForMaintenance())->toBeFalse();
+});
+
+it('leaves out a view whose definition no longer runs, so the backup still restores', function (): void {
+    Schema::dropIfExists('it_dangling_base');
+    Schema::dropIfExists('it_kept');
+
+    Schema::create('it_dangling_base', function (Blueprint $t): void {
+        $t->id();
+        $t->string('label');
+    });
+
+    Schema::create('it_kept', function (Blueprint $t): void {
+        $t->id();
+        $t->string('label');
+    });
+
+    DB::table('it_kept')->insert(['label' => 'kept']);
+
+    if (DB::connection()->getDriverName() !== 'pgsql') {
+        DB::statement('DROP VIEW IF EXISTS it_dangling');
+        DB::statement('CREATE VIEW it_dangling AS SELECT id FROM it_dangling_base');
+        Schema::drop('it_dangling_base');
+    }
+
+    $backup = Hifz::run('database');
+
+    // The view is not in the backup, and the backup still applies: a view that
+    // cannot be created must not take the whole restore down with it.
+    Hifz::restore((int) $backup->getKey(), 'database', true);
+    DB::purge();
+
+    expect(DB::table('it_kept')->pluck('label')->all())->toBe(['kept']);
 });

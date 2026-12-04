@@ -175,6 +175,17 @@ final class MySqlDumper implements DatabaseDumper
                 continue;
             }
 
+            // A view whose table was dropped still sits in the catalogue, but
+            // nothing can select from it and creating it again fails. Writing
+            // it into the dump would make the whole restore stop on it, so the
+            // dump leaves it out and says why.
+            if (! $this->viewRuns($view)) {
+                $this->write($handle, '-- Skipped the view '.$this->quoteIdentifier($view)
+                    .": a table it reads does not exist, so it cannot be created again.\n\n");
+
+                continue;
+            }
+
             $this->write(
                 $handle,
                 'DROP VIEW IF EXISTS '.$this->quoteIdentifier($view).";\n"
@@ -185,6 +196,28 @@ final class MySqlDumper implements DatabaseDumper
         }
 
         return $written;
+    }
+
+    /**
+     * Whether a view can still be used at all.
+     *
+     * MySQL keeps a view in the catalogue after the table it reads is dropped,
+     * and only says so when something selects from it. This asks, so a broken
+     * view is left out of the dump instead of breaking the restore.
+     */
+    private function viewRuns(string $view): bool
+    {
+        try {
+            $statement = $this->pdo->query('SELECT 1 FROM '.$this->quoteIdentifier($view).' LIMIT 0');
+
+            if ($statement !== false) {
+                $statement->closeCursor();
+            }
+
+            return true;
+        } catch (\PDOException) {
+            return false;
+        }
     }
 
     /**
