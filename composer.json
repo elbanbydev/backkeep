@@ -1,6 +1,6 @@
 {
     "name": "elbanbydev/hifz",
-    "description": "Hifz (\u062d\u0641\u0638) - Laravel backups you can trust: database and file backups, retention, encryption, scheduling, verified restore and a pluggable destination layer (local, a second copy, FTP, any Flysystem disk). Experimental.",
+    "description": "Hifz (\u062d\u0641\u0638) - Laravel backups you can restore: database and files, several destinations (local, FTP, S3 and any Flysystem disk), checksum verification, a safe restore with a protected copy and recovery, health checks and mail or webhook alerts, retention, encryption, scheduling and an optional admin UI.",
     "keywords": [
         "laravel",
         "backup",

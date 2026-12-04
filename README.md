@@ -3,49 +3,30 @@
 [![CI](https://github.com/elbanbydev/hifz/actions/workflows/ci.yml/badge.svg)](https://github.com/elbanbydev/hifz/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 
-Backups for Laravel that you can actually restore.
+Backups for Laravel that you can actually restore: database and files, kept in more than one place, checked after they are written, with a restore that takes a safety copy first.
 
 بالعربي: [docs/ar/README.md](docs/ar/README.md)
 
-> **Status: v0.1.0, EXPERIMENTAL.** The feature set is complete and the suite
-> runs on PHP 8.2 to 8.5, but nothing here has been run against a real
-> production database yet. Try it on a copy of your data before you trust it
-> with the original. What is covered and what is not is listed at the bottom,
-> plainly.
-
 ## Why another backup package
 
-Because most backup tools stop at "the file was written". The interesting
-part is everything after that: whether the second copy landed, whether the old
-ones were cleaned up, whether the person who needed it at 3am could get in, and
-whether the restore actually worked.
+Most backup tools stop at "the file was written". The interesting part is what comes after: did the second copy land, were the old ones cleaned up, is the stored file still the file you wrote, and does the restore work.
 
-Hifz does the boring parts and writes down what happened:
-
-- **Database, files, or both.** One archive for a full backup, so a restore
-  cannot half-succeed because someone grabbed the wrong two files.
-- **Two places, at least.** A primary folder and an optional second folder
-  that gets an automatic copy. Add FTP or any Laravel disk (S3, Spaces, R2) and
-  every destination receives a copy. One destination failing does not lose the
-  backup while another accepted it.
-- **No shell required.** The MySQL/MariaDB and SQLite dumps are written in
-  plain PHP over PDO, because the hosts that need backups most are shared
-  hosts with no `mysqldump`.
-- **Retention that runs itself.** Keep the newest N; the rest and their files
-  go, on schedule or on demand.
-- **Encryption when the backup leaves the server.** AES-256-GCM, chunked, with
-  a key you hold.
-- **A restore that refuses to guess.** It needs an explicit confirmation, it
-  checks the archive for unsafe paths, and it tells you what it did.
-- **A log per backup.** Which step ran, what it found, what failed.
+- **Database, files, or both**, in one archive, so a restore cannot half-succeed with the wrong two files.
+- **Several destinations.** A local folder, an optional second folder, FTP, and any Laravel disk (S3, Spaces, R2, B2). One destination being down does not lose the backup, and the backup says so when it happens.
+- **No shell needed** for MySQL, MariaDB and SQLite: the dump is written in PHP over PDO and streamed, so a large database does not fill PHP's memory. PostgreSQL uses `pg_dump` and `psql`.
+- **Safe restore.** Before any restore, a full protected copy of what is live is taken, kept outside every destination. If it cannot be taken, the restore does not start. If the restore dies, `hifz:recover` puts the site back.
+- **Verification.** Every backup stores a checksum. `hifz:verify` re-reads each stored copy on each destination and compares.
+- **Health checks and alerts.** `hifz:doctor` and the Health page tell you when backups stopped running. Mail and Slack, Discord or Telegram webhooks tell you when one fails.
+- **Retention that runs itself**, encryption (AES-256-GCM), a schedule, and an optional admin UI where every option is visible and editable.
 
 ## Requirements
 
 - PHP 8.2 or newer
-- Laravel 11 or 12
+- Laravel 11, 12 or 13
 - `ext-zip` for file backups
-- `ext-pdo` for the database dump (plus the driver for your database)
-- For PostgreSQL: the `pg_dump` and `psql` binaries
+- `ext-pdo` and the driver for your database
+- PostgreSQL only: the `pg_dump` and `psql` binaries (same major version as the server or newer)
+- FTP: `composer require league/flysystem-ftp`. S3 and other disks: the Flysystem adapter Laravel asks for (`league/flysystem-aws-s3-v3` for S3).
 
 ## Install
 
@@ -54,17 +35,41 @@ composer require elbanbydev/hifz
 php artisan vendor:publish --tag=hifz-config
 php artisan vendor:publish --tag=hifz-migrations
 php artisan migrate
-```
-
-Then check the server before you trust it:
-
-```bash
 php artisan hifz:test
 ```
 
-It tells you whether the backup folder is writable, whether the zip extension
-is there, how many tables it can see, and whether the encryption key is set
-when you asked for encryption.
+`hifz:test` checks that the backup folder is writable, the zip extension is there, the database is reachable and a key is set if you asked for encryption.
+
+Then take a backup and prove you can restore it, on a copy of your data first:
+
+```bash
+php artisan hifz:run full
+php artisan hifz:list
+php artisan hifz:verify
+php artisan hifz:restore 1 --type=database --dry-run   # shows what it would do
+```
+
+A five minute walkthrough is in [docs/quickstart.md](docs/quickstart.md).
+
+## Configuration
+
+Everything lives in `config/hifz.php`, and every option has an environment variable (`HIFZ_...`). Defaults are safe. Passwords, keys and webhook URLs are only ever set in config or `.env`, never in the UI.
+
+The options you will touch first:
+
+| What | Env var | Default |
+| --- | --- | --- |
+| Backup folder | `HIFZ_LOCAL_PATH` | `storage/hifz` |
+| Automatic second copy | `HIFZ_LOCAL_SECONDARY_PATH` | none |
+| Keep the newest N | `HIFZ_MAX_BACKUPS` | `3` |
+| Run on a schedule | `HIFZ_SCHEDULE` (`_FREQUENCY`, `_HOUR`, `_MINUTE`, `_TYPE`) | off |
+| Encrypt archives | `HIFZ_ENCRYPTION`, `HIFZ_ENCRYPTION_KEY` | off |
+| Mail on success or failure | `HIFZ_MAIL`, `HIFZ_MAIL_TO` | off |
+| One webhook | `HIFZ_WEBHOOK_URL`, `HIFZ_WEBHOOK_DRIVER` (`slack`, `discord`, `telegram`), `HIFZ_WEBHOOK_CHAT_ID` | none |
+| Admin UI | `HIFZ_UI_ENABLED` | off |
+| Hours before a backup counts as missing | `HIFZ_STALE_AFTER_HOURS` | `48` |
+
+The config file is commented and lists the rest (queue, lock, timeouts, restore, tables).
 
 ## Take a backup
 
@@ -75,33 +80,36 @@ php artisan hifz:run files --environment=staging
 php artisan hifz:run full --queue # hand it to the queue
 ```
 
-Or from code:
+From code:
 
 ```php
 use Hifz\Facades\Hifz;
 
 $backup = Hifz::run('full', 'production');
-
 $backup->status;      // completed / failed
-$backup->path;        // where the primary destination put it
 $backup->humanSize(); // "42.10 MB"
 $backup->logs;        // every step, in order
 ```
 
-A failed run does not throw at you in the middle of a request: the row is
-marked `failed` with the error, the log says which step gave up, and the
-notification goes out. `hifz:run` exits non-zero so a cron or a deploy script
-notices.
+A failed run does not throw into a request: the row is marked `failed` with the error, the log says which step gave up, and the alert goes out. `hifz:run` exits non-zero so cron or a deploy script notices. A run that stored the backup on some destinations but not all is `completed` with a warning, and `hifz:doctor` keeps flagging it until the next good run.
 
-## See what you have
+## Destinations
 
-```bash
-php artisan hifz:list --status=completed
-php artisan hifz:stats
+```php
+'destinations' => [
+    'local' => ['enabled' => true, 'path' => storage_path('hifz'), 'secondary_path' => '/mnt/drive/hifz'],
+    'ftp'   => ['enabled' => true, 'host' => env('HIFZ_FTP_HOST'), 'path' => '/backups' /* , username, password */],
+    'disk'  => ['enabled' => true, 'disk' => 's3', 'path' => 'hifz'],
+    'disks' => [ // any number of named disks
+        'r2' => ['disk' => 'r2', 'path' => 'hifz', 'attempts' => 3],
+    ],
+],
 ```
 
-`hifz:stats` answers the four questions worth asking: how many ran, how many
-succeeded, how many failed, and how much space they take.
+- The FTP folder is created on the first write. It is relative to the login directory.
+- The `disk` destination works with anything in `config/filesystems.php`. For S3-compatible services (MinIO, R2, Spaces) set the endpoint and `use_path_style_endpoint` on the disk.
+- Check them before you need them: `php artisan hifz:destinations` writes a tiny probe file to each one, reads it back and deletes it. The same test is a button on the Health page.
+- Restore and verify use the destination a backup was recorded on first, and fall back to the others that hold a copy.
 
 ## Restore
 
@@ -109,167 +117,107 @@ succeeded, how many failed, and how much space they take.
 php artisan hifz:restore 12 --type=full --force
 ```
 
-Without `--force` nothing happens; the command says why. The three restore
-types are `database`, `files` and `full`, and each one refuses to pretend: a
-`database` restore of a files-only backup fails with a sentence that says so
-instead of leaving you with a half-restored site.
+The types are `database`, `files` and `full`. Without `--force` nothing happens, and `--dry-run` shows the steps without changing anything.
 
-What a restore does, in order: pull the artifact down from the destination it
-was stored on, decrypt it if it is encrypted, unpack it, run the SQL, then copy
-the files back over the application root. Every step is reported.
+What a restore does, in order:
 
-**Two things to know before you restore in production:**
+1. Takes the lock and (by default) puts the app in maintenance mode.
+2. Takes a **protected copy** of the live database and files into `hifz.restore.safety_path`, outside every destination. If this fails, the restore does not start.
+3. Pulls the backup, decrypts it, checks the checksum and the archive paths, runs the SQL and copies the files back.
+4. Brings the app back up and keeps the protected copy until you delete it.
 
-1. Take a backup of the current state first. A restore replaces data.
-2. If you restore a **SQLite** database, reconnect afterwards
-   (`DB::purge()`); the connection was pointing at the file you just replaced.
+If the process dies midway, the app stays in maintenance mode and a marker is left. Then:
 
-## Destinations
-
-```php
-// config/hifz.php
-'destinations' => [
-    'local' => [
-        'enabled' => true,
-        'path' => storage_path('hifz'),
-        'secondary_path' => '/mnt/backup-drive/hifz', // automatic second copy
-    ],
-    'ftp' => [
-        'enabled' => true,
-        'host' => env('HIFZ_FTP_HOST'),
-        // ...
-    ],
-    'disk' => [
-        'enabled' => true,
-        'disk' => 's3',        // any disk from config/filesystems.php
-        'path' => 'hifz',
-    ],
-],
+```bash
+php artisan hifz:recover                          # what happened
+php artisan hifz:recover --restore-safety --force # put the state back from the protected copy
+php artisan hifz:recover --lift                   # just bring the app back up
+php artisan hifz:protected list                   # protected copies and their sizes
 ```
 
-The FTP destination needs `league/flysystem-ftp`
-(`composer require league/flysystem-ftp`); Hifz says so instead of failing
-with a driver error. The `disk` destination works with anything Laravel can
-mount, which means S3, DigitalOcean Spaces, Cloudflare R2 and Backblaze B2 need
-no Hifz code at all.
+Notes:
 
-## Retention
+- A restore replaces the database contents. Tables created after the backup stay unless you set `HIFZ_RESTORE_DROP_UNKNOWN_TABLES=true` (MySQL and MariaDB only), which makes the database match the backup exactly.
+- MySQL and MariaDB dumps leave out `sessions`, `cache` and `cache_locks` by default, so a restore does not log everyone out. Change `database.exclude_tables` if you want them.
+- After restoring SQLite the connection is reopened for you.
+- Protected copies are never deleted automatically.
 
-```php
-'retention' => [
-    'max_count' => 3,          // keep the newest three
-    'auto_cleanup' => true,    // delete the rest after a successful run
-    'keep_failed' => true,     // failed rows stay for inspection
-],
+## Health, verification and alerts
+
+```bash
+php artisan hifz:doctor     # last backup age, failures, destinations, disk space, schedule
+php artisan hifz:verify     # re-read each stored copy on each destination and compare checksums
+php artisan hifz:destinations
+php artisan hifz:notify-test   # sends a test mail and a test message to every webhook
 ```
 
-`php artisan hifz:clean --dry-run` tells you what would go without deleting
-anything.
+Webhooks post `{"text": ...}` (Slack), `{"content": ...}` (Discord) or `{"chat_id": ..., "text": ...}` (Telegram). For several webhooks list them under `monitoring.webhooks`. A webhook that fails does not fail the backup, but it is logged and `hifz:notify-test` shows it.
 
-## Schedule
-
-```php
-'schedule' => [
-    'enabled' => true,
-    'frequency' => 'daily',   // daily, weekly, monthly
-    'hour' => 22,
-    'minute' => 15,
-    'type' => 'full',
-],
-```
-
-The package registers itself on Laravel's scheduler, so your usual
-`php artisan schedule:run` cron is all you need.
-
-## Notifications
+## Retention, schedule, encryption
 
 ```php
-'notifications' => [
-    'mail' => [
-        'enabled' => true,
-        'to' => ['ops@example.com'],
-        'on_success' => true,
-        'on_failure' => true,
-        'include_download_links' => true,
-    ],
-],
+'retention' => ['max_count' => 3, 'auto_cleanup' => true, 'keep_failed' => true],
+'schedule'  => ['enabled' => true, 'frequency' => 'daily', 'hour' => 22, 'minute' => 15, 'type' => 'full'],
+'archive'   => ['encryption' => ['enabled' => true, 'key' => env('HIFZ_ENCRYPTION_KEY')]],
 ```
 
-`php artisan hifz:notify-test` sends one mail so you find out now, not during
-an outage, that the mail settings are wrong.
+- `php artisan hifz:clean --dry-run` shows what retention would delete. A backup is only removed from the list once every stored copy was removed, so a destination that is down never leaves an orphan file behind. `hifz:delete {id} --forget` drops the record anyway.
+- The schedule registers on Laravel's scheduler, so your usual `schedule:run` cron is enough.
+- Encryption is AES-256-GCM in 1 MiB authenticated chunks. **Keep the key somewhere that is not the backup.** Lose the key and the backup is gone.
 
-Download links are signed and expire (`hifz.download.ttl`, minutes). The route
-is **off by default**; turn it on only where the middleware group fits your
-application, because a link to a backup is a link to your whole database.
+## Admin UI (optional)
 
-## Encryption
-
-```php
-'archive' => [
-    'encryption' => [
-        'enabled' => true,
-        'key' => env('HIFZ_ENCRYPTION_KEY'),
-    ],
-],
+```dotenv
+HIFZ_UI_ENABLED=true
 ```
 
-AES-256-GCM, 1 MiB chunks, each chunk authenticated. A backup that was edited
-in storage fails to decrypt instead of restoring garbage.
+Off by default, mounted at `/hifz` behind `['web', 'auth']`. You get the backup list with a log per backup, restore behind a typed confirmation, the protected copies (keep, roll back, delete), a Health page (checks plus a button that tests every destination) and Settings in eight tabs. Every option in `config/hifz.php` is editable there except secrets (FTP login, encryption key, webhook URLs, named disks) and values fixed at boot (routes, middleware, table names), which show read only. Values saved in the UI go to `storage/app/hifz/settings.json` and are laid over the config; `.env` is never rewritten. Details: [docs/branches/admin-ui.md](docs/branches/admin-ui.md).
 
-**Keep the key somewhere that is not the backup.** A key inside the archive is
-not encryption. If you lose the key, the backup is gone; that is the trade.
+Put the UI behind your own authorization. A page that can restore a database is only as safe as the middleware in front of it.
 
 ## Programmatic API
 
 ```php
-Hifz::run('database');          // Backup
-Hifz::queue('full');            // dispatched, returns void
+Hifz::run('database');
+Hifz::queue('full');
 Hifz::backups(['status' => 'completed'], 50);
-Hifz::stats();                  // BackupStats
+Hifz::stats();
 Hifz::restore(12, 'database', force: true);
 Hifz::delete(12);
 Hifz::clean(dryRun: true);
-Hifz::check();                  // SystemCheck
+Hifz::check();
 ```
 
-Events: `BackupStarted`, `BackupCompleted`, `BackupFailed`, `RestoreStarted`,
-`RestoreCompleted`, `RestoreFailed`. Every one carries the `Backup`.
+Events: `BackupStarted`, `BackupCompleted`, `BackupFailed`, `RestoreStarted`, `RestoreCompleted`, `RestoreFailed`.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `hifz:run {type}` | Take a backup: `database`, `files` or `full` |
-| `hifz:list` | List backups, filter by type, status or environment |
-| `hifz:stats` | Counts, sizes, average duration |
-| `hifz:restore {id}` | Restore a backup, behind `--force` |
-| `hifz:delete {id}` | Delete a row and its files |
-| `hifz:clean` | Apply the retention policy now |
-| `hifz:test` | Check this server can take and store a backup |
-| `hifz:notify-test` | Send one test mail |
+| `hifz:list`, `hifz:stats` | List backups, counts and sizes |
+| `hifz:restore {id}` | Restore, behind `--force`; `--dry-run` to preview |
+| `hifz:recover` | Inspect and clean up after a restore that did not finish |
+| `hifz:protected` | List or delete the protected copies |
+| `hifz:verify` | Check stored copies against their checksum |
+| `hifz:delete {id}` | Delete a backup and every stored copy |
+| `hifz:clean` | Apply retention now |
+| `hifz:test`, `hifz:doctor` | Is this server, and the backup system, healthy |
+| `hifz:destinations` | Prove every destination takes a file |
+| `hifz:notify-test` | Test mail and webhooks |
 
-## What is not supported yet
+## What has been tested, and what has not
 
-Said plainly, because a backup package that oversells itself is worse than a
-small honest one:
+Tested against real servers (not mocks), restoring over a live database and comparing the data afterwards: MySQL 8.4, MariaDB 10.11, PostgreSQL 14 and SQLite, with unicode, quotes, binary, JSON, NULLs, foreign keys, views and sequences, and a 500,000 row table (about 125 MB of data) restored with 44 MB of PHP memory. FTP against a real FTP server and S3 through an S3-compatible server. Webhook payloads were captured by a local receiver, so the exact HTTP request is verified, but not against the real Slack, Discord or Telegram services. CI runs Pint, PHPStan level 8 and Pest on PHP 8.2 to 8.5.
 
-- **No incremental backups.** Every run is a full backup. For a large file
-  tree that means the archive is the size of the tree, every time.
-- **No restore to a scratch database.** A restore goes over the live one.
-  Point `hifz.database.connection` at another connection if you want to
-  rehearse.
-- **PostgreSQL needs the binaries.** `pg_dump` and `psql`. A pure-PHP
-  PostgreSQL dump would have to reimplement sequences, defaults and ownership,
-  and getting one of them wrong is how a restore quietly loses a column
-  default.
+Said plainly:
+
+- **No incremental backups.** Every run is a full backup.
+- **MySQL and MariaDB are restored by running the dump statement by statement in PHP.** That is portable and streamed, but a very large database may restore faster with the native client (not measured here). Set `database.connection` to a scratch connection to rehearse.
+- **PostgreSQL needs `pg_dump` and `psql`,** and `pg_dump` has to be the same major version as the server or newer.
 - **No per-table backup or restore.** The unit is the whole database.
-- **The web UI is optional and off by default.** The core is Artisan
-  commands, events and a small API; the pages are an add-on you turn on and
-  put behind your own middleware.
-- **Not tested against a live MySQL server yet.** The suite covers SQLite
-  end to end (dump, restore, retention, encryption); the MySQL dumper is
-  exercised through the same code paths but the CI database is SQLite. Say so
-  in an issue if you hit something there.
+- **`drop_unknown_tables` is MySQL and MariaDB only.**
+- **Not tested:** Oracle, SQL Server, real AWS S3, SFTP, and databases in the tens of gigabytes. Open an issue if you hit one.
 
 ## Testing
 
@@ -282,26 +230,3 @@ composer check     # Pint, PHPStan, Pest
 ## License
 
 MIT. See [LICENSE.md](LICENSE.md).
-
-## Web UI (optional)
-
-Off by default. When you turn it on you get the backup list with counters and
-filters, a page per backup with its operation log, restore behind a typed
-confirmation, the protected copies (keep, roll back, delete) and a settings
-page in six tabs.
-
-```dotenv
-HIFZ_UI_ENABLED=true
-```
-
-```php
-// config/hifz.php
-'ui' => [
-    'enabled' => true,
-    'middleware' => ['web', 'auth'],   // put it behind your own sign-in
-],
-```
-
-Settings changed in the UI are saved to `storage/app/hifz/settings.json` and
-layered over the config (every option except secrets and boot-time values has a field), so `config/hifz.php` stays the source of truth. See
-`docs/branches/admin-ui.md` for what it does and does not do.

@@ -100,9 +100,11 @@ return [
     | Database
     |--------------------------------------------------------------------------
     |
-    | The dump is written in pure PHP over PDO, so it works on shared hosting
-    | where shell binaries are unavailable. If you would rather use a native
-    | binary (much faster on large databases), set dump.binary.
+    | MySQL, MariaDB and SQLite are dumped and restored in pure PHP over PDO,
+    | so they work on shared hosting where shell binaries are unavailable (and
+    | streamed, so a large database does not fill PHP's memory). PostgreSQL
+    | always uses pg_dump and psql: dump.binary and restore.binary set their
+    | paths when they are not on the PATH. They have no effect on MySQL.
     |
     */
 
