@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Console;
+namespace Backkeep\Console;
 
-use Hifz\HifzManager;
+use Backkeep\BackkeepManager;
 use Illuminate\Console\Command;
 
 final class TestCommand extends Command
 {
-    protected $signature = 'hifz:test';
+    protected $signature = 'backkeep:test';
 
     protected $description = 'Check that this server can take and store a backup.';
 
-    public function handle(HifzManager $hifz): int
+    public function handle(BackkeepManager $backkeep): int
     {
-        $check = $hifz->check();
+        $check = $backkeep->check();
 
         $rows = [];
 
@@ -26,7 +26,7 @@ final class TestCommand extends Command
         $this->table(['Result', 'Check', 'Detail'], $rows);
 
         if ($check->ok()) {
-            $this->info('Everything Hifz needs is in place.');
+            $this->info('Everything Backkeep needs is in place.');
 
             return self::SUCCESS;
         }

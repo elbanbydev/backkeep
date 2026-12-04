@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Support;
+namespace Backkeep\Support;
 
-use Hifz\Exceptions\HifzException;
+use Backkeep\Exceptions\BackkeepException;
 
 /**
  * Runs a short-lived external command and returns its output.
@@ -38,7 +38,7 @@ final class ProcessRunner
         if (! is_resource($process)) {
             $this->restoreEnv($restore);
 
-            throw new HifzException(sprintf('Could not start [%s].', implode(' ', $command)));
+            throw new BackkeepException(sprintf('Could not start [%s].', implode(' ', $command)));
         }
 
         stream_set_blocking($pipes[1], false);
@@ -65,7 +65,7 @@ final class ProcessRunner
                 if (time() - $started > $timeoutSeconds) {
                     proc_terminate($process);
 
-                    throw new HifzException(sprintf('[%s] took longer than %d seconds.', $command[0], $timeoutSeconds));
+                    throw new BackkeepException(sprintf('[%s] took longer than %d seconds.', $command[0], $timeoutSeconds));
                 }
 
                 usleep(200000);
@@ -78,7 +78,7 @@ final class ProcessRunner
         }
 
         if ($exitCode !== 0) {
-            throw new HifzException(sprintf(
+            throw new BackkeepException(sprintf(
                 '[%s] failed with exit code %d: %s',
                 $command[0],
                 $exitCode,

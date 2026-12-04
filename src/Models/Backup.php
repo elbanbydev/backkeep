@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Models;
+namespace Backkeep\Models;
 
-use Hifz\Enums\BackupStatus;
-use Hifz\Enums\BackupType;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Enums\BackupType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -50,7 +50,7 @@ class Backup extends Model
 
     public function getTable(): string
     {
-        return (string) config('hifz.tables.backups', 'hifz_backups');
+        return (string) config('backkeep.tables.backups', 'backkeep_backups');
     }
 
     /**

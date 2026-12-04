@@ -12,7 +12,7 @@ with the right name. The checksum is the only cheap way to tell.
 
 ## What changes
 
-- The `hifz_backups` table gains a `checksum` column (migration included).
+- The `backkeep_backups` table gains a `checksum` column (migration included).
 - Every successful run records the SHA-256 of the artifact it stored, taken
   from the local file before it is uploaded, so the hash describes the bytes
   that were sent.
@@ -23,8 +23,8 @@ with the right name. The checksum is the only cheap way to tell.
 ## Checking on demand
 
 ```bash
-php artisan hifz:verify          # newest ten
-php artisan hifz:verify 12       # one backup
+php artisan backkeep:verify          # newest ten
+php artisan backkeep:verify 12       # one backup
 ```
 
 It pulls each artifact back down and hashes it. Every destination that holds a

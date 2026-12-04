@@ -2,25 +2,25 @@
 
 declare(strict_types=1);
 
-namespace Hifz;
+namespace Backkeep;
 
-use Hifz\Contracts\Archiver;
-use Hifz\Database\DumperFactory;
-use Hifz\Destinations\DestinationResolver;
-use Hifz\Enums\BackupStatus;
-use Hifz\Enums\BackupType;
-use Hifz\Events\BackupCompleted;
-use Hifz\Events\BackupFailed;
-use Hifz\Events\BackupStarted;
-use Hifz\Exceptions\DestinationException;
-use Hifz\Exceptions\HifzException;
-use Hifz\Models\Backup;
-use Hifz\Notifications\Notifier;
-use Hifz\Support\ArtifactNamer;
-use Hifz\Support\Checksum;
-use Hifz\Support\Encrypter;
-use Hifz\Support\PathResolver;
-use Hifz\Support\Retention;
+use Backkeep\Contracts\Archiver;
+use Backkeep\Database\DumperFactory;
+use Backkeep\Destinations\DestinationResolver;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Enums\BackupType;
+use Backkeep\Events\BackupCompleted;
+use Backkeep\Events\BackupFailed;
+use Backkeep\Events\BackupStarted;
+use Backkeep\Exceptions\BackkeepException;
+use Backkeep\Exceptions\DestinationException;
+use Backkeep\Models\Backup;
+use Backkeep\Notifications\Notifier;
+use Backkeep\Support\ArtifactNamer;
+use Backkeep\Support\Checksum;
+use Backkeep\Support\Encrypter;
+use Backkeep\Support\PathResolver;
+use Backkeep\Support\Retention;
 use Illuminate\Contracts\Config\Repository;
 
 /**
@@ -45,13 +45,13 @@ final class BackupRunner
 
     public function run(BackupType $type, ?string $environment = null): Backup
     {
-        if (! (bool) $this->config->get('hifz.enabled', true)) {
-            throw new HifzException('Hifz is disabled. Set HIFZ_ENABLED=true to take backups.');
+        if (! (bool) $this->config->get('backkeep.enabled', true)) {
+            throw new BackkeepException('Backkeep is disabled. Set BACKKEEP_ENABLED=true to take backups.');
         }
 
         $environment = $this->environment($environment);
-        $compressed = (bool) $this->config->get('hifz.archive.compression', true);
-        $encrypted = (bool) $this->config->get('hifz.archive.encryption.enabled', false);
+        $compressed = (bool) $this->config->get('backkeep.archive.compression', true);
+        $encrypted = (bool) $this->config->get('backkeep.archive.encryption.enabled', false);
 
         $startedAt = now();
         $startedMicro = microtime(true);
@@ -189,15 +189,15 @@ final class BackupRunner
             $sources = array_merge($sources, $this->filePaths());
         }
 
-        $compressed = (bool) $this->config->get('hifz.archive.compression', true);
+        $compressed = (bool) $this->config->get('backkeep.archive.compression', true);
 
         if ($type === BackupType::Database && ! $compressed) {
             if (! isset($sources[0]) || ! is_file($sources[0])) {
-                throw new HifzException('The database dump was not written, so there is nothing to store.');
+                throw new BackkeepException('The database dump was not written, so there is nothing to store.');
             }
 
             if (! @rename($sources[0], $plainPath) && ! @copy($sources[0], $plainPath)) {
-                throw new HifzException(sprintf('Could not move the dump to [%s].', $plainPath));
+                throw new BackkeepException(sprintf('Could not move the dump to [%s].', $plainPath));
             }
 
             $this->log($backup, 'archive', 'info', 'Stored the dump as a plain .sql file.');
@@ -206,7 +206,7 @@ final class BackupRunner
                 $sources,
                 $plainPath,
                 $this->exclude(),
-                (bool) $this->config->get('hifz.files.follow_links', false),
+                (bool) $this->config->get('backkeep.files.follow_links', false),
             );
 
             $this->log($backup, 'archive', 'info', sprintf(
@@ -220,7 +220,7 @@ final class BackupRunner
         }
 
         $encryptedPath = $plainPath.'.enc';
-        $key = (string) $this->config->get('hifz.archive.encryption.key', '');
+        $key = (string) $this->config->get('backkeep.archive.encryption.key', '');
 
         (new Encrypter($key))->encrypt($plainPath, $encryptedPath);
         @unlink($plainPath);
@@ -295,7 +295,7 @@ final class BackupRunner
 
     private function pruneIfNeeded(Backup $backup): void
     {
-        if (! (bool) $this->config->get('hifz.retention.auto_cleanup', true)) {
+        if (! (bool) $this->config->get('backkeep.retention.auto_cleanup', true)) {
             return;
         }
 
@@ -345,7 +345,7 @@ final class BackupRunner
      */
     private function filePaths(): array
     {
-        $configured = $this->config->get('hifz.files.include', []);
+        $configured = $this->config->get('backkeep.files.include', []);
         $paths = [];
 
         if (is_string($configured)) {
@@ -368,7 +368,7 @@ final class BackupRunner
      */
     private function exclude(): array
     {
-        $configured = $this->config->get('hifz.files.exclude', []);
+        $configured = $this->config->get('backkeep.files.exclude', []);
         $excluded = [];
 
         if (is_string($configured)) {
@@ -392,19 +392,19 @@ final class BackupRunner
             return trim($environment);
         }
 
-        $configured = $this->config->get('hifz.environment');
+        $configured = $this->config->get('backkeep.environment');
 
         return is_string($configured) && trim($configured) !== '' ? trim($configured) : 'production';
     }
 
     private function workDirectory(): string
     {
-        $base = $this->config->get('hifz.archive.temporary_path');
+        $base = $this->config->get('backkeep.archive.temporary_path');
         $base = is_string($base) && trim($base) !== '' ? trim($base) : sys_get_temp_dir();
-        $directory = rtrim($base, '/').'/hifz-'.bin2hex(random_bytes(6));
+        $directory = rtrim($base, '/').'/backkeep-'.bin2hex(random_bytes(6));
 
         if (! @mkdir($directory, 0700, true) && ! is_dir($directory)) {
-            throw new HifzException(sprintf('Could not create the working directory [%s].', $directory));
+            throw new BackkeepException(sprintf('Could not create the working directory [%s].', $directory));
         }
 
         return $directory;

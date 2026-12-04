@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Support;
+namespace Backkeep\Support;
 
-use Hifz\Exceptions\RestoreFailedException;
+use Backkeep\Exceptions\RestoreFailedException;
 
 /**
  * Copies an extracted backup tree back over the application.

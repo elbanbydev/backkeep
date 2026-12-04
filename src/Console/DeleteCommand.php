@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Console;
+namespace Backkeep\Console;
 
-use Hifz\Exceptions\HifzException;
-use Hifz\HifzManager;
+use Backkeep\BackkeepManager;
+use Backkeep\Exceptions\BackkeepException;
 use Illuminate\Console\Command;
 
 final class DeleteCommand extends Command
 {
-    protected $signature = 'hifz:delete
+    protected $signature = 'backkeep:delete
         {id : The backup id}
         {--force : Delete without asking}
         {--forget : Drop the record even if a stored copy could not be removed}';
 
     protected $description = 'Delete a backup row and its stored files.';
 
-    public function handle(HifzManager $hifz): int
+    public function handle(BackkeepManager $backkeep): int
     {
         $id = (int) $this->argument('id');
 
@@ -28,8 +28,8 @@ final class DeleteCommand extends Command
         }
 
         try {
-            $found = $hifz->delete($id, (bool) $this->option('forget'));
-        } catch (HifzException $exception) {
+            $found = $backkeep->delete($id, (bool) $this->option('forget'));
+        } catch (BackkeepException $exception) {
             $this->error($exception->getMessage());
 
             return self::FAILURE;

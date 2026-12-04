@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Contracts;
+namespace Backkeep\Contracts;
 
-use Hifz\Exceptions\BackupFailedException;
+use Backkeep\Exceptions\BackupFailedException;
 
 interface DatabaseDumper
 {

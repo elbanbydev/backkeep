@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Destinations;
+namespace Backkeep\Destinations;
 
-use Hifz\Contracts\Destination;
-use Hifz\Exceptions\DestinationException;
+use Backkeep\Contracts\Destination;
+use Backkeep\Exceptions\DestinationException;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Filesystem\FilesystemManager;
 use League\Flysystem\Ftp\FtpAdapter;
@@ -31,7 +31,7 @@ final class DestinationResolver
         if (($local['enabled'] ?? false) === true) {
             $secondary = isset($local['secondary_path']) ? trim((string) $local['secondary_path']) : '';
             $destinations['local'] = new LocalDestination(
-                (string) ($local['path'] ?? storage_path('hifz')),
+                (string) ($local['path'] ?? storage_path('backkeep')),
                 $secondary === '' ? null : $secondary,
             );
         }
@@ -50,9 +50,9 @@ final class DestinationResolver
             $destinations['disk'] = new FilesystemDestination(
                 $this->filesystems,
                 (string) ($disk['disk'] ?? 'local'),
-                (string) ($disk['path'] ?? 'hifz'),
+                (string) ($disk['path'] ?? 'backkeep'),
                 'disk',
-                (int) $this->config->get('hifz.download.ttl', 0),
+                (int) $this->config->get('backkeep.download.ttl', 0),
             );
         }
 
@@ -65,7 +65,7 @@ final class DestinationResolver
 
         if ($all === []) {
             throw new DestinationException(
-                'No backup destination is enabled. Turn on hifz.destinations.local or configure another one.',
+                'No backup destination is enabled. Turn on backkeep.destinations.local or configure another one.',
             );
         }
 
@@ -79,7 +79,7 @@ final class DestinationResolver
      */
     private function section(string $key): array
     {
-        $value = $this->config->get('hifz.destinations.'.$key, []);
+        $value = $this->config->get('backkeep.destinations.'.$key, []);
 
         return is_array($value) ? $value : [];
     }
@@ -97,10 +97,10 @@ final class DestinationResolver
 
         $host = (string) ($config['host'] ?? '');
         if ($host === '') {
-            throw new DestinationException('The FTP destination is enabled but hifz.destinations.ftp.host is empty.');
+            throw new DestinationException('The FTP destination is enabled but backkeep.destinations.ftp.host is empty.');
         }
 
-        $this->filesystems->set('hifz-ftp', $this->filesystems->build([
+        $this->filesystems->set('backkeep-ftp', $this->filesystems->build([
             'driver' => 'ftp',
             'host' => $host,
             'port' => (int) ($config['port'] ?? 21),
@@ -116,7 +116,7 @@ final class DestinationResolver
 
         return new FilesystemDestination(
             $this->filesystems,
-            'hifz-ftp',
+            'backkeep-ftp',
             trim((string) ($config['path'] ?? ''), ''),
             'ftp',
         );

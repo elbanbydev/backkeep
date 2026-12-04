@@ -9,12 +9,12 @@ return [
     | Enabled
     |--------------------------------------------------------------------------
     |
-    | A single switch for the whole package. When it is false, hifz:run and
+    | A single switch for the whole package. When it is false, backkeep:run and
     | the scheduled run do nothing and every backup command says so.
     |
     */
 
-    'enabled' => (bool) env('HIFZ_ENABLED', true),
+    'enabled' => (bool) env('BACKKEEP_ENABLED', true),
 
     /*
     |--------------------------------------------------------------------------
@@ -29,7 +29,7 @@ return [
 
     'environments' => ['production', 'staging', 'local'],
 
-    'environment' => env('HIFZ_ENVIRONMENT', env('APP_ENV', 'production')),
+    'environment' => env('BACKKEEP_ENVIRONMENT', env('APP_ENV', 'production')),
 
     /*
     |--------------------------------------------------------------------------
@@ -49,29 +49,29 @@ return [
     'destinations' => [
 
         'local' => [
-            'enabled' => (bool) env('HIFZ_LOCAL_ENABLED', true),
-            'path' => env('HIFZ_LOCAL_PATH', storage_path('hifz')),
-            'secondary_path' => env('HIFZ_LOCAL_SECONDARY_PATH'),
+            'enabled' => (bool) env('BACKKEEP_LOCAL_ENABLED', true),
+            'path' => env('BACKKEEP_LOCAL_PATH', storage_path('backkeep')),
+            'secondary_path' => env('BACKKEEP_LOCAL_SECONDARY_PATH'),
         ],
 
         'ftp' => [
-            'enabled' => (bool) env('HIFZ_FTP_ENABLED', false),
-            'host' => env('HIFZ_FTP_HOST'),
-            'port' => (int) env('HIFZ_FTP_PORT', 21),
-            'username' => env('HIFZ_FTP_USERNAME'),
-            'password' => env('HIFZ_FTP_PASSWORD'),
-            'path' => env('HIFZ_FTP_PATH', '/backups'),
-            'passive' => (bool) env('HIFZ_FTP_PASSIVE', true),
-            'ssl' => (bool) env('HIFZ_FTP_SSL', false),
-            'timeout' => (int) env('HIFZ_FTP_TIMEOUT', 30),
+            'enabled' => (bool) env('BACKKEEP_FTP_ENABLED', false),
+            'host' => env('BACKKEEP_FTP_HOST'),
+            'port' => (int) env('BACKKEEP_FTP_PORT', 21),
+            'username' => env('BACKKEEP_FTP_USERNAME'),
+            'password' => env('BACKKEEP_FTP_PASSWORD'),
+            'path' => env('BACKKEEP_FTP_PATH', '/backups'),
+            'passive' => (bool) env('BACKKEEP_FTP_PASSIVE', true),
+            'ssl' => (bool) env('BACKKEEP_FTP_SSL', false),
+            'timeout' => (int) env('BACKKEEP_FTP_TIMEOUT', 30),
         ],
 
         /*
          | Any number of named disks, in the order you want them tried.
          |
          | 'disks' => [
-         |     's3' => ['disk' => 's3', 'path' => 'hifz', 'attempts' => 3],
-         |     'r2' => ['disk' => 'r2', 'path' => 'hifz'],
+         |     's3' => ['disk' => 's3', 'path' => 'backkeep', 'attempts' => 3],
+         |     'r2' => ['disk' => 'r2', 'path' => 'backkeep'],
          | ],
          |
          | Each entry becomes a destination named after its key. A disk that
@@ -88,9 +88,9 @@ return [
          */
 
         'disk' => [
-            'enabled' => (bool) env('HIFZ_DISK_ENABLED', false),
-            'disk' => env('HIFZ_DISK', 's3'),
-            'path' => env('HIFZ_DISK_PATH', 'hifz'),
+            'enabled' => (bool) env('BACKKEEP_DISK_ENABLED', false),
+            'disk' => env('BACKKEEP_DISK', 's3'),
+            'path' => env('BACKKEEP_DISK_PATH', 'backkeep'),
         ],
 
     ],
@@ -109,20 +109,20 @@ return [
     */
 
     'database' => [
-        'connection' => env('HIFZ_DB_CONNECTION'),
-        'chunk' => (int) env('HIFZ_DB_CHUNK', 500),
+        'connection' => env('BACKKEEP_DB_CONNECTION'),
+        'chunk' => (int) env('BACKKEEP_DB_CHUNK', 500),
         // Tables a MySQL/MariaDB dump leaves out, and therefore a restore
         // leaves alone. Sessions and cache hold nothing worth keeping, and
         // restoring them signs everyone out (the admin who just ran the
         // restore included) and brings back a stale cache lock.
         'exclude_tables' => ['sessions', 'cache', 'cache_locks'],
         'dump' => [
-            'binary' => env('HIFZ_DB_DUMP_BINARY'),
-            'timeout' => (int) env('HIFZ_DB_DUMP_TIMEOUT', 600),
+            'binary' => env('BACKKEEP_DB_DUMP_BINARY'),
+            'timeout' => (int) env('BACKKEEP_DB_DUMP_TIMEOUT', 600),
         ],
         'restore' => [
-            'binary' => env('HIFZ_DB_RESTORE_BINARY'),
-            'timeout' => (int) env('HIFZ_DB_RESTORE_TIMEOUT', 900),
+            'binary' => env('BACKKEEP_DB_RESTORE_BINARY'),
+            'timeout' => (int) env('BACKKEEP_DB_RESTORE_TIMEOUT', 900),
         ],
     ],
 
@@ -147,7 +147,7 @@ return [
             'node_modules',
             '.git',
             '.env',
-            'hifz',
+            'backkeep',
         ],
         'follow_links' => false,
     ],
@@ -168,12 +168,12 @@ return [
     */
 
     'archive' => [
-        'compression' => (bool) env('HIFZ_COMPRESSION', true),
+        'compression' => (bool) env('BACKKEEP_COMPRESSION', true),
         'encryption' => [
-            'enabled' => (bool) env('HIFZ_ENCRYPTION', false),
-            'key' => env('HIFZ_ENCRYPTION_KEY'),
+            'enabled' => (bool) env('BACKKEEP_ENCRYPTION', false),
+            'key' => env('BACKKEEP_ENCRYPTION_KEY'),
         ],
-        'temporary_path' => env('HIFZ_TEMP_PATH'),
+        'temporary_path' => env('BACKKEEP_TEMP_PATH'),
     ],
 
     /*
@@ -188,9 +188,9 @@ return [
     */
 
     'retention' => [
-        'max_count' => (int) env('HIFZ_MAX_BACKUPS', 3),
-        'auto_cleanup' => (bool) env('HIFZ_AUTO_CLEANUP', true),
-        'keep_failed' => (bool) env('HIFZ_KEEP_FAILED', true),
+        'max_count' => (int) env('BACKKEEP_MAX_BACKUPS', 3),
+        'auto_cleanup' => (bool) env('BACKKEEP_AUTO_CLEANUP', true),
+        'keep_failed' => (bool) env('BACKKEEP_KEEP_FAILED', true),
     ],
 
     /*
@@ -205,12 +205,12 @@ return [
     */
 
     'schedule' => [
-        'enabled' => (bool) env('HIFZ_SCHEDULE', false),
-        'frequency' => env('HIFZ_SCHEDULE_FREQUENCY', 'daily'),
-        'hour' => (int) env('HIFZ_SCHEDULE_HOUR', 22),
-        'minute' => (int) env('HIFZ_SCHEDULE_MINUTE', 15),
-        'type' => env('HIFZ_SCHEDULE_TYPE', 'full'),
-        'environment' => env('HIFZ_SCHEDULE_ENVIRONMENT'),
+        'enabled' => (bool) env('BACKKEEP_SCHEDULE', false),
+        'frequency' => env('BACKKEEP_SCHEDULE_FREQUENCY', 'daily'),
+        'hour' => (int) env('BACKKEEP_SCHEDULE_HOUR', 22),
+        'minute' => (int) env('BACKKEEP_SCHEDULE_MINUTE', 15),
+        'type' => env('BACKKEEP_SCHEDULE_TYPE', 'full'),
+        'environment' => env('BACKKEEP_SCHEDULE_ENVIRONMENT'),
     ],
 
     /*
@@ -225,10 +225,10 @@ return [
     */
 
     'queue' => [
-        'sync' => (bool) env('HIFZ_QUEUE_SYNC', true),
-        'connection' => env('HIFZ_QUEUE_CONNECTION'),
-        'queue' => env('HIFZ_QUEUE'),
-        'timeout' => (int) env('HIFZ_QUEUE_TIMEOUT', 1800),
+        'sync' => (bool) env('BACKKEEP_QUEUE_SYNC', true),
+        'connection' => env('BACKKEEP_QUEUE_CONNECTION'),
+        'queue' => env('BACKKEEP_QUEUE'),
+        'timeout' => (int) env('BACKKEEP_QUEUE_TIMEOUT', 1800),
     ],
 
     /*
@@ -245,11 +245,11 @@ return [
 
     'notifications' => [
         'mail' => [
-            'enabled' => (bool) env('HIFZ_MAIL', false),
-            'to' => array_values(array_filter(array_map('trim', explode(',', (string) env('HIFZ_MAIL_TO', ''))))),
-            'on_success' => (bool) env('HIFZ_MAIL_ON_SUCCESS', true),
-            'on_failure' => (bool) env('HIFZ_MAIL_ON_FAILURE', true),
-            'include_download_links' => (bool) env('HIFZ_MAIL_DOWNLOAD_LINKS', true),
+            'enabled' => (bool) env('BACKKEEP_MAIL', false),
+            'to' => array_values(array_filter(array_map('trim', explode(',', (string) env('BACKKEEP_MAIL_TO', ''))))),
+            'on_success' => (bool) env('BACKKEEP_MAIL_ON_SUCCESS', true),
+            'on_failure' => (bool) env('BACKKEEP_MAIL_ON_FAILURE', true),
+            'include_download_links' => (bool) env('BACKKEEP_MAIL_DOWNLOAD_LINKS', true),
         ],
     ],
 
@@ -265,14 +265,14 @@ return [
     */
 
     'monitoring' => [
-        'stale_after_hours' => (int) env('HIFZ_STALE_AFTER_HOURS', 48),
-        'minimum_free_megabytes' => (int) env('HIFZ_MIN_FREE_MB', 512),
+        'stale_after_hours' => (int) env('BACKKEEP_STALE_AFTER_HOURS', 48),
+        'minimum_free_megabytes' => (int) env('BACKKEEP_MIN_FREE_MB', 512),
         // One webhook from the environment (slack, discord or telegram). For several, list them here:
         // [['driver' => 'slack', 'url' => '...'], ['driver' => 'telegram', 'url' => '...', 'chat_id' => '...']]
-        'webhooks' => env('HIFZ_WEBHOOK_URL') ? [[
-            'driver' => env('HIFZ_WEBHOOK_DRIVER', 'slack'),
-            'url' => env('HIFZ_WEBHOOK_URL'),
-            'chat_id' => env('HIFZ_WEBHOOK_CHAT_ID'),
+        'webhooks' => env('BACKKEEP_WEBHOOK_URL') ? [[
+            'driver' => env('BACKKEEP_WEBHOOK_DRIVER', 'slack'),
+            'url' => env('BACKKEEP_WEBHOOK_URL'),
+            'chat_id' => env('BACKKEEP_WEBHOOK_CHAT_ID'),
         ]] : [],
     ],
 
@@ -288,7 +288,7 @@ return [
     */
 
     'restore' => [
-        'maintenance_mode' => (bool) env('HIFZ_RESTORE_MAINTENANCE', true),
+        'maintenance_mode' => (bool) env('BACKKEEP_RESTORE_MAINTENANCE', true),
 
         /*
          | A backup of what is live right now, taken before anything is
@@ -296,41 +296,41 @@ return [
          | back. Set it to false only if a restore of your data is cheaper than
          | the wait for a full backup.
          */
-        'safety_backup' => (bool) env('HIFZ_RESTORE_SAFETY_BACKUP', true),
+        'safety_backup' => (bool) env('BACKKEEP_RESTORE_SAFETY_BACKUP', true),
 
         /*
          | Off: a restore puts back the tables the backup holds and leaves any
          | table created since alone. On: tables that are not in the backup are
          | dropped, so the database ends up exactly as it was (and a rollback
          | to a protected copy is exact). The protected copy is taken first, so
-         | it can be undone. MySQL and MariaDB only; Hifz's own tables, sessions
+         | it can be undone. MySQL and MariaDB only; Backkeep's own tables, sessions
          | and cache are never dropped. Files are not affected.
          */
-        'drop_unknown_tables' => (bool) env('HIFZ_RESTORE_DROP_UNKNOWN_TABLES', false),
+        'drop_unknown_tables' => (bool) env('BACKKEEP_RESTORE_DROP_UNKNOWN_TABLES', false),
 
         /*
-         | Where the in-progress marker lives, so hifz:recover can find it
+         | Where the in-progress marker lives, so backkeep:recover can find it
          | after a restore that never finished.
          */
-        'state_path' => env('HIFZ_RESTORE_STATE_PATH'),
+        'state_path' => env('BACKKEEP_RESTORE_STATE_PATH'),
 
         /*
          | Where the protected copies live. They are written straight into this
-         | directory, not into a destination, so retention, hifz:clean and a
+         | directory, not into a destination, so retention, backkeep:clean and a
          | restore never delete or change one. Deleting one is a decision
-         | someone makes with `php artisan hifz:protected delete <name>`.
+         | someone makes with `php artisan backkeep:protected delete <name>`.
          */
-        'safety_path' => env('HIFZ_RESTORE_SAFETY_PATH'),
+        'safety_path' => env('BACKKEEP_RESTORE_SAFETY_PATH'),
 
         /*
          | How many times recovery tries a fresh copy of the protected archive
          | before giving up. Each attempt restores from a throwaway copy, so the
          | original is never written to.
          */
-        'safety_retries' => (int) env('HIFZ_RESTORE_SAFETY_RETRIES', 3),
+        'safety_retries' => (int) env('BACKKEEP_RESTORE_SAFETY_RETRIES', 3),
     ],
 
-    'lock_seconds' => (int) env('HIFZ_LOCK_SECONDS', 3600),
+    'lock_seconds' => (int) env('BACKKEEP_LOCK_SECONDS', 3600),
 
     /*
     |--------------------------------------------------------------------------
@@ -345,10 +345,10 @@ return [
     */
 
     'download' => [
-        'enabled' => (bool) env('HIFZ_DOWNLOAD_ROUTE', false),
-        'prefix' => env('HIFZ_DOWNLOAD_PREFIX', 'hifz'),
+        'enabled' => (bool) env('BACKKEEP_DOWNLOAD_ROUTE', false),
+        'prefix' => env('BACKKEEP_DOWNLOAD_PREFIX', 'backkeep'),
         'middleware' => ['web', 'signed'],
-        'ttl' => (int) env('HIFZ_DOWNLOAD_TTL', 4320),
+        'ttl' => (int) env('BACKKEEP_DOWNLOAD_TTL', 4320),
     ],
 
     /*
@@ -375,12 +375,12 @@ return [
     */
 
     'ui' => [
-        'enabled' => (bool) env('HIFZ_UI_ENABLED', false),
-        'prefix' => env('HIFZ_UI_PREFIX', 'hifz'),
+        'enabled' => (bool) env('BACKKEEP_UI_ENABLED', false),
+        'prefix' => env('BACKKEEP_UI_PREFIX', 'backkeep'),
         'middleware' => ['web', 'auth'],
-        'per_page' => (int) env('HIFZ_UI_PER_PAGE', 20),
-        'title' => env('HIFZ_UI_TITLE', 'Hifz backups'),
-        'settings_path' => env('HIFZ_UI_SETTINGS_PATH'),
+        'per_page' => (int) env('BACKKEEP_UI_PER_PAGE', 20),
+        'title' => env('BACKKEEP_UI_TITLE', 'Backkeep backups'),
+        'settings_path' => env('BACKKEEP_UI_SETTINGS_PATH'),
     ],
 
     /*
@@ -390,8 +390,8 @@ return [
     */
 
     'tables' => [
-        'backups' => 'hifz_backups',
-        'logs' => 'hifz_backup_logs',
+        'backups' => 'backkeep_backups',
+        'logs' => 'backkeep_backup_logs',
     ],
 
 ];

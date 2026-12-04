@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-use Hifz\Enums\BackupStatus;
-use Hifz\Facades\Hifz;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Facades\Backkeep;
 
 it('archives the configured files and honours exclusions', function (): void {
-    $directory = sys_get_temp_dir().'/hifz-files-'.bin2hex(random_bytes(6));
+    $directory = sys_get_temp_dir().'/backkeep-files-'.bin2hex(random_bytes(6));
     mkdir($directory.'/nested', 0775, true);
     file_put_contents($directory.'/one.txt', 'first file');
     file_put_contents($directory.'/nested/two.txt', 'second file');
     file_put_contents($directory.'/nested/skip.me', 'excluded');
 
-    config()->set('hifz.files.include', [$directory]);
-    config()->set('hifz.files.exclude', ['skip.me']);
+    config()->set('backkeep.files.include', [$directory]);
+    config()->set('backkeep.files.exclude', ['skip.me']);
 
-    $backup = Hifz::run('files');
+    $backup = Backkeep::run('files');
 
     expect($backup->status)->toBe(BackupStatus::Completed)
         ->and(is_file((string) $backup->path))->toBeTrue();

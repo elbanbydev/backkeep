@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Console;
+namespace Backkeep\Console;
 
-use Hifz\Contracts\Destination;
-use Hifz\Destinations\DestinationResolver;
-use Hifz\Models\Backup;
-use Hifz\Support\Checksum;
+use Backkeep\Contracts\Destination;
+use Backkeep\Destinations\DestinationResolver;
+use Backkeep\Models\Backup;
+use Backkeep\Support\Checksum;
 use Illuminate\Console\Command;
 
 /**
@@ -17,7 +17,7 @@ use Illuminate\Console\Command;
  */
 final class VerifyCommand extends Command
 {
-    protected $signature = 'hifz:verify
+    protected $signature = 'backkeep:verify
         {id? : One backup id; omit to check the newest ones}
         {--limit=10 : How many recent backups to check when no id is given}';
 
@@ -64,7 +64,7 @@ final class VerifyCommand extends Command
                     continue;
                 }
 
-                $temporary = tempnam(sys_get_temp_dir(), 'hifz-verify-');
+                $temporary = tempnam(sys_get_temp_dir(), 'backkeep-verify-');
 
                 if ($temporary === false) {
                     $rows[] = [$backup->getKey(), $backup->name, $name, 'SKIP', 'no temp file'];

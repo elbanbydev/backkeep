@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Hifz\Database\PgsqlDumpSanitizer;
+use Backkeep\Database\PgsqlDumpSanitizer;
 
 function pgDumpFixture(string $body): string
 {
-    $path = sys_get_temp_dir().'/hifz-pg-fixture-'.bin2hex(random_bytes(4)).'.sql';
+    $path = sys_get_temp_dir().'/backkeep-pg-fixture-'.bin2hex(random_bytes(4)).'.sql';
     file_put_contents($path, $body);
 
     return $path;

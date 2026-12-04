@@ -105,23 +105,23 @@ jobs:
             driver: mysql
             port: 3306
             image: mysql:8.4
-            env: "-e MYSQL_ROOT_PASSWORD=hifz -e MYSQL_DATABASE=hifz"
+            env: "-e MYSQL_ROOT_PASSWORD=backkeep -e MYSQL_DATABASE=backkeep"
             user: root
-            password: hifz
+            password: backkeep
           - name: MariaDB 10.11
             driver: mariadb
             port: 3306
             image: mariadb:10.11
-            env: "-e MARIADB_ROOT_PASSWORD=hifz -e MARIADB_DATABASE=hifz"
+            env: "-e MARIADB_ROOT_PASSWORD=backkeep -e MARIADB_DATABASE=backkeep"
             user: root
-            password: hifz
+            password: backkeep
           - name: PostgreSQL 16
             driver: pgsql
             port: 5432
             image: postgres:16
-            env: "-e POSTGRES_PASSWORD=hifz -e POSTGRES_DB=hifz"
+            env: "-e POSTGRES_PASSWORD=backkeep -e POSTGRES_DB=backkeep"
             user: postgres
-            password: hifz
+            password: backkeep
 
     steps:
       - uses: actions/checkout@v4
@@ -130,7 +130,7 @@ jobs:
         run: |
           docker run -d --name db -p ${{ matrix.port }}:${{ matrix.port }} ${{ matrix.env }} ${{ matrix.image }}
           for i in $(seq 1 60); do
-            if [ "${{ matrix.driver }}" = "pgsql" ]; then docker exec db pg_isready -U postgres && break; else docker exec db sh -c 'mysqladmin ping -h 127.0.0.1 -uroot -phifz --silent' && break; fi
+            if [ "${{ matrix.driver }}" = "pgsql" ]; then docker exec db pg_isready -U postgres && break; else docker exec db sh -c 'mysqladmin ping -h 127.0.0.1 -uroot -pbackkeep --silent' && break; fi
             sleep 2
           done
 
@@ -144,10 +144,10 @@ jobs:
 
       - name: Restore over a live ${{ matrix.name }}
         env:
-          HIFZ_IT_DRIVER: ${{ matrix.driver }}
-          HIFZ_IT_HOST: 127.0.0.1
-          HIFZ_IT_PORT: ${{ matrix.port }}
-          HIFZ_IT_DATABASE: hifz
-          HIFZ_IT_USERNAME: ${{ matrix.user }}
-          HIFZ_IT_PASSWORD: ${{ matrix.password }}
+          BACKKEEP_IT_DRIVER: ${{ matrix.driver }}
+          BACKKEEP_IT_HOST: 127.0.0.1
+          BACKKEEP_IT_PORT: ${{ matrix.port }}
+          BACKKEEP_IT_DATABASE: backkeep
+          BACKKEEP_IT_USERNAME: ${{ matrix.user }}
+          BACKKEEP_IT_PASSWORD: ${{ matrix.password }}
         run: vendor/bin/pest tests/Integration

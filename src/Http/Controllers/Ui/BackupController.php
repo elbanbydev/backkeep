@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Http\Controllers\Ui;
+namespace Backkeep\Http\Controllers\Ui;
 
-use Hifz\Contracts\Destination;
-use Hifz\Destinations\DestinationResolver;
-use Hifz\Enums\BackupStatus;
-use Hifz\Enums\BackupType;
-use Hifz\Enums\RestoreType;
-use Hifz\Exceptions\HifzException;
-use Hifz\HifzManager;
-use Hifz\Models\Backup;
+use Backkeep\BackkeepManager;
+use Backkeep\Contracts\Destination;
+use Backkeep\Destinations\DestinationResolver;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Enums\BackupType;
+use Backkeep\Enums\RestoreType;
+use Backkeep\Exceptions\BackkeepException;
+use Backkeep\Models\Backup;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,11 +22,11 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * The pages behind the UI: the list, one backup, and the actions on it.
  *
  * Nothing here invents its own rules. A run, a restore and a delete all go
- * through HifzManager, so the UI and the Artisan commands do the same thing.
+ * through BackkeepManager, so the UI and the Artisan commands do the same thing.
  */
 final class BackupController
 {
-    public function __construct(private readonly HifzManager $hifz) {}
+    public function __construct(private readonly BackkeepManager $backkeep) {}
 
     public function index(Request $request): View
     {
@@ -56,10 +56,10 @@ final class BackupController
             $query->whereDate('created_at', '<=', $to);
         }
 
-        $perPage = max(5, (int) config('hifz.ui.per_page', 20));
+        $perPage = max(5, (int) config('backkeep.ui.per_page', 20));
 
         /** @var view-string $view */
-        $view = 'hifz::index';
+        $view = 'backkeep::index';
 
         return ViewFactory::make($view, [
             'backups' => $query->paginate($perPage)->withQueryString(),
@@ -68,11 +68,11 @@ final class BackupController
                 'from' => $this->filter($request, 'from'),
                 'to' => $this->filter($request, 'to'),
             ],
-            'stats' => $this->hifz->stats(),
+            'stats' => $this->backkeep->stats(),
             'lastBackup' => Backup::query()->where('status', BackupStatus::Completed->value)->orderByDesc('id')->first(),
             'types' => BackupType::cases(),
             'statuses' => BackupStatus::cases(),
-            'environments' => (array) config('hifz.environments', []),
+            'environments' => (array) config('backkeep.environments', []),
         ]);
     }
 
@@ -81,7 +81,7 @@ final class BackupController
         $model = Backup::query()->findOrFail($backup);
 
         /** @var view-string $view */
-        $view = 'hifz::show';
+        $view = 'backkeep::show';
 
         return ViewFactory::make($view, [
             'backup' => $model,
@@ -98,14 +98,14 @@ final class BackupController
         ]);
 
         try {
-            $backup = $this->hifz->run($data['type'], $data['environment'] ?? null);
-        } catch (HifzException $exception) {
-            return back()->with('hifz_error', $exception->getMessage());
+            $backup = $this->backkeep->run($data['type'], $data['environment'] ?? null);
+        } catch (BackkeepException $exception) {
+            return back()->with('backkeep_error', $exception->getMessage());
         }
 
         return redirect()
-            ->route('hifz.ui.show', $backup->getKey())
-            ->with('hifz_status', $backup->isCompleted()
+            ->route('backkeep.ui.show', $backup->getKey())
+            ->with('backkeep_status', $backup->isCompleted()
                 ? sprintf('%s is stored (%s).', $backup->name, $backup->humanSize())
                 : sprintf('%s failed: %s', $backup->name, (string) $backup->error));
     }
@@ -116,16 +116,16 @@ final class BackupController
         $name = $model->name;
 
         try {
-            $this->hifz->delete($backup);
-        } catch (HifzException $exception) {
+            $this->backkeep->delete($backup);
+        } catch (BackkeepException $exception) {
             return redirect()
-                ->route('hifz.ui.show', ['backup' => $backup])
-                ->with('hifz_error', $exception->getMessage());
+                ->route('backkeep.ui.show', ['backup' => $backup])
+                ->with('backkeep_error', $exception->getMessage());
         }
 
         return redirect()
-            ->route('hifz.ui.index')
-            ->with('hifz_status', sprintf('%s and its stored files were deleted.', $name));
+            ->route('backkeep.ui.index')
+            ->with('backkeep_status', sprintf('%s and its stored files were deleted.', $name));
     }
 
     public function restore(Request $request, int $backup): RedirectResponse
@@ -140,23 +140,23 @@ final class BackupController
         // The typed name is the whole guard rail: a restore replaces live data,
         // and a modal that only says "are you sure" is too easy to click.
         if (trim($data['confirm']) !== $model->name) {
-            return back()->with('hifz_error', sprintf(
+            return back()->with('backkeep_error', sprintf(
                 'Type the backup name exactly (%s) to restore it.',
                 $model->name,
             ));
         }
 
         try {
-            $result = $this->hifz->restore($backup, $data['type'], true);
-        } catch (HifzException $exception) {
-            return back()->with('hifz_error', $exception->getMessage());
+            $result = $this->backkeep->restore($backup, $data['type'], true);
+        } catch (BackkeepException $exception) {
+            return back()->with('backkeep_error', $exception->getMessage());
         }
 
         // A kept copy is the admin's call. Send them to the page that asks.
         if ($result->protectedCopy !== null) {
             return redirect()
-                ->route('hifz.ui.protected', ['copy' => $result->protectedCopy])
-                ->with('hifz_status', sprintf(
+                ->route('backkeep.ui.protected', ['copy' => $result->protectedCopy])
+                ->with('backkeep_status', sprintf(
                     'Restored %s: %d statement(s), %d file(s). Keep or delete the protected copy below.',
                     $model->name,
                     $result->statements,
@@ -165,8 +165,8 @@ final class BackupController
         }
 
         return redirect()
-            ->route('hifz.ui.show', $backup)
-            ->with('hifz_status', sprintf(
+            ->route('backkeep.ui.show', $backup)
+            ->with('backkeep_status', sprintf(
                 'Restored %s: %d statement(s), %d file(s).',
                 $model->name,
                 $result->statements,
@@ -187,7 +187,7 @@ final class BackupController
             abort(404, 'This backup is no longer stored anywhere.');
         }
 
-        $temporary = tempnam(sys_get_temp_dir(), 'hifz-download-');
+        $temporary = tempnam(sys_get_temp_dir(), 'backkeep-download-');
 
         if ($temporary === false) {
             abort(500, 'Could not prepare the download.');

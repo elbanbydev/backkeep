@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Console;
+namespace Backkeep\Console;
 
-use Hifz\Health\HealthChecker;
+use Backkeep\Health\HealthChecker;
 use Illuminate\Console\Command;
 
 final class DoctorCommand extends Command
 {
-    protected $signature = 'hifz:doctor {--json : Print the report as JSON, for a monitor}';
+    protected $signature = 'backkeep:doctor {--json : Print the report as JSON, for a monitor}';
 
     protected $description = 'Answer the question nobody asks until it is too late: is the backup actually running?';
 

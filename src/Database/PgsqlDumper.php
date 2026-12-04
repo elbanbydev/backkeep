@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Database;
+namespace Backkeep\Database;
 
-use Hifz\Contracts\DatabaseDumper;
-use Hifz\Exceptions\BackupFailedException;
-use Hifz\Exceptions\HifzException;
-use Hifz\Support\ProcessRunner;
+use Backkeep\Contracts\DatabaseDumper;
+use Backkeep\Exceptions\BackkeepException;
+use Backkeep\Exceptions\BackupFailedException;
+use Backkeep\Support\ProcessRunner;
 use Illuminate\Database\Connection;
 
 /**
@@ -112,7 +112,7 @@ final class PgsqlDumper implements DatabaseDumper
 
         try {
             $runner->run(array_merge([$binary], $arguments), $environment, $this->timeout);
-        } catch (HifzException $exception) {
+        } catch (BackkeepException $exception) {
             throw new BackupFailedException($exception->getMessage(), 0, $exception);
         }
     }

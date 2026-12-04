@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Tests\Support;
+namespace Backkeep\Tests\Support;
 
 use Illuminate\Contracts\Filesystem\Filesystem;
 

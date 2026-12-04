@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Hifz\Enums\BackupStatus;
-use Hifz\Facades\Hifz;
-use Hifz\Support\Encrypter;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Facades\Backkeep;
+use Backkeep\Support\Encrypter;
 use Illuminate\Support\Facades\Schema;
 
 it('stores an encrypted backup that only the key can open', function (): void {
@@ -13,10 +13,10 @@ it('stores an encrypted backup that only the key can open', function (): void {
         $table->string('value');
     });
 
-    config()->set('hifz.archive.encryption.enabled', true);
-    config()->set('hifz.archive.encryption.key', 'a very private key');
+    config()->set('backkeep.archive.encryption.enabled', true);
+    config()->set('backkeep.archive.encryption.key', 'a very private key');
 
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     expect($backup->status)->toBe(BackupStatus::Completed)
         ->and(str_ends_with((string) $backup->path, '.enc'))->toBeTrue();
@@ -24,7 +24,7 @@ it('stores an encrypted backup that only the key can open', function (): void {
     $encrypter = new Encrypter('a very private key');
     expect($encrypter->isEncrypted((string) $backup->path))->toBeTrue();
 
-    $plain = tempnam(sys_get_temp_dir(), 'hifz-plain-');
+    $plain = tempnam(sys_get_temp_dir(), 'backkeep-plain-');
     $encrypter->decrypt((string) $backup->path, (string) $plain);
 
     $zip = new ZipArchive;

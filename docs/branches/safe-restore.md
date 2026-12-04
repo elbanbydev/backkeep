@@ -6,7 +6,7 @@ recoverable after.
 
 ## The lock
 
-A cache lock (`hifz:operation`) is taken for the whole backup and the whole
+A cache lock (`backkeep:operation`) is taken for the whole backup and the whole
 restore. Two overlapping restores, or a scheduled backup firing while someone
 restores, now fails with a sentence instead of interleaving writes into the
 same database. The lock works across queue workers because it lives in the
@@ -28,7 +28,7 @@ reading half-restored rows, and the restored data is the first thing they see.
 'restore' => ['safety_backup' => true],
 ```
 
-Before the first byte is replaced, Hifz takes a backup of exactly what it is
+Before the first byte is replaced, Backkeep takes a backup of exactly what it is
 about to overwrite: the database, the files, or both, matching the restore
 type. Its name ends in `pre-restore`. If that backup fails, the restore refuses
 to start and nothing is touched.
@@ -36,14 +36,14 @@ to start and nothing is touched.
 ## Preview
 
 ```bash
-php artisan hifz:restore 12 --type=full --dry-run
+php artisan backkeep:restore 12 --type=full --dry-run
 ```
 
 It pulls the artifact, decrypts it if needed, unpacks it, counts the files and
 the SQL statements, and prints what it *would* do. Nothing is written.
 
 ```php
-Hifz::restorePreview(12, 'full');
+Backkeep::restorePreview(12, 'full');
 // ['files' => 812, 'statements' => 4311, 'steps' => [...]]
 ```
 
@@ -54,7 +54,7 @@ restart, a fatal error or a deploy in the middle of the restore: that process
 is gone and nothing runs. So the marker below is written before the site goes
 down and removed only when the restore finishes.
 
-`storage/app/hifz/restore-in-progress.json` (`hifz.restore.state_path`) records
+`storage/app/backkeep/restore-in-progress.json` (`backkeep.restore.state_path`) records
 the backup being restored, when it started, whether it failed and with what
 error, and the name, path and destination of the pre-restore copy.
 
@@ -62,8 +62,8 @@ error, and the name, path and destination of the pre-restore copy.
 that would have done it is dead. Either `php artisan up`, or:
 
 ```bash
-php artisan hifz:recover           # where am I?
-php artisan hifz:recover --lift    # back online, marker cleared, lock released
+php artisan backkeep:recover           # where am I?
+php artisan backkeep:recover --lift    # back online, marker cleared, lock released
 ```
 
 **What state the data is in.** Half restored. A database restore runs statement
@@ -74,22 +74,22 @@ taken first: the honest way back is the `pre-restore` backup, not a guess about
 which half landed.
 
 ```bash
-php artisan hifz:recover --restore-safety --force
+php artisan backkeep:recover --restore-safety --force
 ```
 
 ## The protected copy
 
 Before any restore, whatever its type, the package takes a full copy of the
-current state (files and database) and stores it in `hifz.restore.safety_path`
-(env `HIFZ_RESTORE_SAFETY_PATH`, default `storage/hifz-protected`). Point it
-outside every backup destination. Restore, retention and `hifz:clean` never
+current state (files and database) and stores it in `backkeep.restore.safety_path`
+(env `BACKKEEP_RESTORE_SAFETY_PATH`, default `storage/backkeep-protected`). Point it
+outside every backup destination. Restore, retention and `backkeep:clean` never
 read, change or delete it. If the copy cannot be taken, the restore does not
 start.
 
-**Recovery never uses the original.** `hifz:recover --restore-safety --force`
+**Recovery never uses the original.** `backkeep:recover --restore-safety --force`
 makes a throwaway working copy of the protected copy and restores from that. If
 that fails, it retries from a fresh throwaway copy, up to
-`hifz.restore.safety_retries` attempts (`HIFZ_RESTORE_SAFETY_RETRIES`, default
+`backkeep.restore.safety_retries` attempts (`BACKKEEP_RESTORE_SAFETY_RETRIES`, default
 3). The protected original stays untouched. If every attempt fails, the command
 says so and the original is still there.
 
@@ -98,8 +98,8 @@ The package cannot ask a question by itself, so the admin (command line or UI)
 decides:
 
 ```bash
-php artisan hifz:protected list
-php artisan hifz:protected delete <name>   # the only way a copy is deleted
+php artisan backkeep:protected list
+php artisan backkeep:protected delete <name>   # the only way a copy is deleted
 ```
 
 Nothing deletes a protected copy automatically. A kept copy can be rolled back
@@ -108,10 +108,10 @@ to later through the same recovery path.
 ## Tables created after the backup
 
 By default a restore leaves tables that are not in the backup alone, and so
-does a rollback to a protected copy. Set `hifz.restore.drop_unknown_tables`
-(`HIFZ_RESTORE_DROP_UNKNOWN_TABLES=true`) and they are dropped after the
+does a rollback to a protected copy. Set `backkeep.restore.drop_unknown_tables`
+(`BACKKEEP_RESTORE_DROP_UNKNOWN_TABLES=true`) and they are dropped after the
 restore, so the database ends up exactly as it was. `--dry-run` lists them.
-The protected copy is taken first. Hifz's own tables, `migrations`, and the
+The protected copy is taken first. Backkeep's own tables, `migrations`, and the
 tables in `database.exclude_tables` are never dropped. MySQL and MariaDB only
 (a SQLite restore replaces the whole file anyway). Files are not affected:
 files created after the backup stay.
@@ -126,6 +126,6 @@ files created after the backup stay.
   not warn users in advance.
 - The lock does not survive a cache flush. If the cache is cleared mid-restore,
   a second restore could start; `lock_seconds` bounds how long a dead lock
-  lives, and `hifz:recover --lift` releases it at once.
+  lives, and `backkeep:recover --lift` releases it at once.
 - The marker is a file, not a row: it survives the database being replaced, and
   it says nothing about who ran the restore.

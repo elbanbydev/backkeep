@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Hifz\Enums\BackupStatus;
-use Hifz\Facades\Hifz;
-use Hifz\Health\HealthChecker;
-use Hifz\Models\Backup;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Facades\Backkeep;
+use Backkeep\Health\HealthChecker;
+use Backkeep\Models\Backup;
 
 it('flags a backup that never ran', function (): void {
     $report = app(HealthChecker::class)->check();
@@ -15,7 +15,7 @@ it('flags a backup that never ran', function (): void {
 });
 
 it('is healthy after a successful run', function (): void {
-    Hifz::run('database');
+    Backkeep::run('database');
 
     $report = app(HealthChecker::class)->check();
 
@@ -24,14 +24,14 @@ it('is healthy after a successful run', function (): void {
 });
 
 it('flags a stale backup', function (): void {
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     Backup::query()->whereKey($backup->getKey())->update([
         'created_at' => now()->subDays(5),
         'status' => BackupStatus::Completed->value,
     ]);
 
-    config()->set('hifz.monitoring.stale_after_hours', 48);
+    config()->set('backkeep.monitoring.stale_after_hours', 48);
 
     $report = app(HealthChecker::class)->check();
 

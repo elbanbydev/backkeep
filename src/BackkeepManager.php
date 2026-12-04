@@ -2,35 +2,35 @@
 
 declare(strict_types=1);
 
-namespace Hifz;
+namespace Backkeep;
 
-use Hifz\Contracts\Archiver;
-use Hifz\Contracts\Destination;
-use Hifz\Data\BackupStats;
-use Hifz\Data\RestoreResult;
-use Hifz\Data\SystemCheck;
-use Hifz\Database\DumperFactory;
-use Hifz\Database\UnknownTables;
-use Hifz\Destinations\DestinationResolver;
-use Hifz\Enums\BackupStatus;
-use Hifz\Enums\BackupType;
-use Hifz\Enums\RestoreType;
-use Hifz\Events\RestoreCompleted;
-use Hifz\Events\RestoreFailed;
-use Hifz\Events\RestoreStarted;
-use Hifz\Exceptions\HifzException;
-use Hifz\Exceptions\RestoreFailedException;
-use Hifz\Jobs\RunBackupJob;
-use Hifz\Models\Backup;
-use Hifz\Models\BackupLog;
-use Hifz\Support\Checksum;
-use Hifz\Support\Encrypter;
-use Hifz\Support\FileTree;
-use Hifz\Support\OperationLock;
-use Hifz\Support\ProtectedCopy;
-use Hifz\Support\RestoreState;
-use Hifz\Support\Retention;
-use Hifz\Support\StatementSplitter;
+use Backkeep\Contracts\Archiver;
+use Backkeep\Contracts\Destination;
+use Backkeep\Data\BackupStats;
+use Backkeep\Data\RestoreResult;
+use Backkeep\Data\SystemCheck;
+use Backkeep\Database\DumperFactory;
+use Backkeep\Database\UnknownTables;
+use Backkeep\Destinations\DestinationResolver;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Enums\BackupType;
+use Backkeep\Enums\RestoreType;
+use Backkeep\Events\RestoreCompleted;
+use Backkeep\Events\RestoreFailed;
+use Backkeep\Events\RestoreStarted;
+use Backkeep\Exceptions\BackkeepException;
+use Backkeep\Exceptions\RestoreFailedException;
+use Backkeep\Jobs\RunBackupJob;
+use Backkeep\Models\Backup;
+use Backkeep\Models\BackupLog;
+use Backkeep\Support\Checksum;
+use Backkeep\Support\Encrypter;
+use Backkeep\Support\FileTree;
+use Backkeep\Support\OperationLock;
+use Backkeep\Support\ProtectedCopy;
+use Backkeep\Support\RestoreState;
+use Backkeep\Support\Retention;
+use Backkeep\Support\StatementSplitter;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
@@ -39,9 +39,9 @@ use Illuminate\Support\Facades\Artisan;
 
 /**
  * The package's front door: what a developer calls from a controller, a
- * command or a test. Hifz::run(), Hifz::restore(), Hifz::stats().
+ * command or a test. Backkeep::run(), Backkeep::restore(), Backkeep::stats().
  */
-final class HifzManager
+final class BackkeepManager
 {
     public function __construct(
         private readonly Repository $config,
@@ -59,7 +59,7 @@ final class HifzManager
 
     public function run(BackupType|string $type = BackupType::Full, ?string $environment = null): Backup
     {
-        $this->lock->acquire((int) $this->config->get('hifz.lock_seconds', 3600));
+        $this->lock->acquire((int) $this->config->get('backkeep.lock_seconds', 3600));
 
         try {
             return $this->runner->run($this->type($type), $environment);
@@ -141,9 +141,9 @@ final class HifzManager
             );
         }
 
-        $this->lock->acquire((int) $this->config->get('hifz.lock_seconds', 3600));
+        $this->lock->acquire((int) $this->config->get('backkeep.lock_seconds', 3600));
 
-        $maintenance = (bool) $this->config->get('hifz.restore.maintenance_mode', true);
+        $maintenance = (bool) $this->config->get('backkeep.restore.maintenance_mode', true);
         $wentDown = false;
         $workDirectory = '';
         $steps = [];
@@ -155,7 +155,7 @@ final class HifzManager
             // The artifact comes down and is checked first: a download that
             // fails, or bytes that are not the ones that were stored, must not
             // cost a protected copy, a maintenance window or a single row.
-            $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-restore-'.bin2hex(random_bytes(6));
+            $workDirectory = rtrim(sys_get_temp_dir(), '/').'/backkeep-restore-'.bin2hex(random_bytes(6));
 
             if (! @mkdir($workDirectory, 0700, true) && ! is_dir($workDirectory)) {
                 throw new RestoreFailedException(sprintf('Could not create the working directory [%s].', $workDirectory));
@@ -170,7 +170,7 @@ final class HifzManager
             // The whole live state, files and database, before anything is
             // replaced, and in a place nothing else in the package deletes
             // from. If it cannot be taken, the restore does not start.
-            if ((bool) $this->config->get('hifz.restore.safety_backup', true)) {
+            if ((bool) $this->config->get('backkeep.restore.safety_backup', true)) {
                 $protected = $this->protected->create('pre-restore', (int) $backup->getKey());
                 $steps[] = sprintf('Protected copy of the live state taken: %s.', $protected['name']);
             }
@@ -242,11 +242,11 @@ final class HifzManager
      */
     public function rollbackToProtected(string $name, RestoreType|string $type = RestoreType::Full, ?callable $onFailure = null): array
     {
-        $attempts = max(1, (int) config('hifz.restore.safety_retries', 3));
+        $attempts = max(1, (int) config('backkeep.restore.safety_retries', 3));
         $lastMessage = 'unknown error';
 
         for ($attempt = 1; $attempt <= $attempts; $attempt++) {
-            $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-recovery-'.bin2hex(random_bytes(6));
+            $workDirectory = rtrim(sys_get_temp_dir(), '/').'/backkeep-recovery-'.bin2hex(random_bytes(6));
 
             try {
                 $copy = $this->protected->workingCopy($name, $workDirectory);
@@ -286,9 +286,9 @@ final class HifzManager
         // A dead restore may still hold the lock: recovery is exactly the
         // moment to take it back rather than wait an hour for it to expire.
         $this->lock->forceRelease();
-        $this->lock->acquire((int) $this->config->get('hifz.lock_seconds', 3600));
+        $this->lock->acquire((int) $this->config->get('backkeep.lock_seconds', 3600));
 
-        $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-recover-'.bin2hex(random_bytes(6));
+        $workDirectory = rtrim(sys_get_temp_dir(), '/').'/backkeep-recover-'.bin2hex(random_bytes(6));
 
         try {
             if (! @mkdir($workDirectory, 0700, true) && ! is_dir($workDirectory)) {
@@ -314,7 +314,7 @@ final class HifzManager
         $steps = [];
 
         if (str_ends_with($local, '.enc')) {
-            $key = (string) $this->config->get('hifz.archive.encryption.key', '');
+            $key = (string) $this->config->get('backkeep.archive.encryption.key', '');
             $decrypted = $local.'.plain';
             (new Encrypter($key))->decrypt($local, $decrypted);
             @unlink($local);
@@ -392,7 +392,7 @@ final class HifzManager
             throw new RestoreFailedException(sprintf('Backup %s is %s.', $backup->name, $backup->status->value));
         }
 
-        $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-preview-'.bin2hex(random_bytes(6));
+        $workDirectory = rtrim(sys_get_temp_dir(), '/').'/backkeep-preview-'.bin2hex(random_bytes(6));
 
         if (! @mkdir($workDirectory, 0700, true) && ! is_dir($workDirectory)) {
             throw new RestoreFailedException('Could not create a working directory for the preview.');
@@ -410,7 +410,7 @@ final class HifzManager
             $steps[] = 'Checksum matched.';
 
             if (str_ends_with($local, '.enc')) {
-                $key = (string) $this->config->get('hifz.archive.encryption.key', '');
+                $key = (string) $this->config->get('backkeep.archive.encryption.key', '');
                 $decrypted = $local.'.plain';
                 (new Encrypter($key))->decrypt($local, $decrypted);
                 @unlink($local);
@@ -469,7 +469,7 @@ final class HifzManager
      * If a copy cannot be removed (a destination is down) the row stays, so the
      * orphan can still be found and removed later. Pass $forget to drop the row anyway.
      *
-     * @throws HifzException when a stored copy could not be removed
+     * @throws BackkeepException when a stored copy could not be removed
      */
     public function delete(int $id, bool $forget = false): bool
     {
@@ -480,9 +480,9 @@ final class HifzManager
         }
 
         if (! $this->runner->deleteStoredFiles($backup) && ! $forget) {
-            throw new HifzException(
+            throw new BackkeepException(
                 'A stored copy could not be removed, most likely because a destination is down. '
-                .sprintf('The backup was kept so you can retry. `php artisan hifz:delete %d --forget` drops the record anyway and leaves that copy behind.', $id),
+                .sprintf('The backup was kept so you can retry. `php artisan backkeep:delete %d --forget` drops the record anyway and leaves that copy behind.', $id),
             );
         }
 
@@ -520,8 +520,8 @@ final class HifzManager
     {
         $items = [];
 
-        $enabled = (bool) $this->config->get('hifz.enabled', true);
-        $items[] = ['label' => 'Hifz enabled', 'ok' => $enabled, 'detail' => $enabled ? 'yes' : 'HIFZ_ENABLED is false'];
+        $enabled = (bool) $this->config->get('backkeep.enabled', true);
+        $items[] = ['label' => 'Backkeep enabled', 'ok' => $enabled, 'detail' => $enabled ? 'yes' : 'BACKKEEP_ENABLED is false'];
 
         $destinations = [];
 
@@ -536,9 +536,9 @@ final class HifzManager
             $items[] = ['label' => 'Destinations', 'ok' => false, 'detail' => $exception->getMessage()];
         }
 
-        $localPath = $this->config->get('hifz.destinations.local.path');
+        $localPath = $this->config->get('backkeep.destinations.local.path');
 
-        if ((bool) $this->config->get('hifz.destinations.local.enabled', true) && is_string($localPath)) {
+        if ((bool) $this->config->get('backkeep.destinations.local.enabled', true) && is_string($localPath)) {
             $writable = is_dir($localPath) ? is_writable($localPath) : is_writable(dirname($localPath));
             $items[] = [
                 'label' => 'Local backup folder',
@@ -557,8 +557,8 @@ final class HifzManager
             $items[] = ['label' => 'Database', 'ok' => false, 'detail' => $exception->getMessage()];
         }
 
-        if ((bool) $this->config->get('hifz.archive.encryption.enabled', false)) {
-            $key = (string) $this->config->get('hifz.archive.encryption.key', '');
+        if ((bool) $this->config->get('backkeep.archive.encryption.enabled', false)) {
+            $key = (string) $this->config->get('backkeep.archive.encryption.key', '');
             $items[] = [
                 'label' => 'Encryption key',
                 'ok' => trim($key) !== '',
@@ -566,16 +566,16 @@ final class HifzManager
             ];
         }
 
-        $scheduleEnabled = (bool) $this->config->get('hifz.schedule.enabled', false);
+        $scheduleEnabled = (bool) $this->config->get('backkeep.schedule.enabled', false);
         $items[] = [
             'label' => 'Schedule',
             'ok' => true,
             'detail' => $scheduleEnabled
                 ? sprintf(
                     '%s at %02d:%02d',
-                    (string) $this->config->get('hifz.schedule.frequency', 'daily'),
-                    (int) $this->config->get('hifz.schedule.hour', 22),
-                    (int) $this->config->get('hifz.schedule.minute', 15),
+                    (string) $this->config->get('backkeep.schedule.frequency', 'daily'),
+                    (int) $this->config->get('backkeep.schedule.hour', 22),
+                    (int) $this->config->get('backkeep.schedule.minute', 15),
                 )
                 : 'off',
         ];
@@ -585,7 +585,7 @@ final class HifzManager
 
     /**
      * A database restore puts the whole database back to how it was when the
-     * backup ran, and that includes Hifz's own tables. Without this, restoring
+     * backup ran, and that includes Backkeep's own tables. Without this, restoring
      * backup 1 would erase backups 2 and 3 from the list and leave 1 itself
      * stuck as "processing". The rows are read first and written back after,
      * so the history survives whatever the dump contained.
@@ -621,7 +621,7 @@ final class HifzManager
             // looked like when it was taken (usually another process holding
             // it), so take it back before anything else runs.
             $this->lock->forceRelease();
-            $this->lock->acquire((int) $this->config->get('hifz.lock_seconds', 3600));
+            $this->lock->acquire((int) $this->config->get('backkeep.lock_seconds', 3600));
 
             $schema = $connection->getSchemaBuilder();
 
@@ -655,18 +655,18 @@ final class HifzManager
 
     /**
      * Tables a restore would drop because the backup does not have them. Empty
-     * unless hifz.restore.drop_unknown_tables is on. Hifz's own tables and the
+     * unless backkeep.restore.drop_unknown_tables is on. Backkeep's own tables and the
      * excluded ones (sessions, cache) are never dropped.
      *
      * @return list<string>
      */
     private function unknownTables(string $sqlPath): array
     {
-        if (! (bool) $this->config->get('hifz.restore.drop_unknown_tables', false)) {
+        if (! (bool) $this->config->get('backkeep.restore.drop_unknown_tables', false)) {
             return [];
         }
 
-        $excluded = $this->config->get('hifz.database.exclude_tables', []);
+        $excluded = $this->config->get('backkeep.database.exclude_tables', []);
         $keep = [
             Backup::query()->getModel()->getTable(),
             BackupLog::query()->getModel()->getTable(),
@@ -708,7 +708,7 @@ final class HifzManager
         $name = $backup->destination ?? '';
 
         if ($destinations === []) {
-            throw new HifzException('No destination is configured, so the backup cannot be read back.');
+            throw new BackkeepException('No destination is configured, so the backup cannot be read back.');
         }
 
         // The destination it was recorded on first, then every other one that holds a copy.
@@ -741,7 +741,7 @@ final class HifzManager
             }
         }
 
-        throw new HifzException(sprintf('The backup [%s] could not be read from any destination (%s).', $fileName, implode('; ', $errors)));
+        throw new BackkeepException(sprintf('The backup [%s] could not be read from any destination (%s).', $fileName, implode('; ', $errors)));
     }
 
     private function isZip(string $path): bool

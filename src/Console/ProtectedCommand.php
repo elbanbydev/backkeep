@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Console;
+namespace Backkeep\Console;
 
-use Hifz\Support\ProtectedCopy;
+use Backkeep\Support\ProtectedCopy;
 use Illuminate\Console\Command;
 
 /**
@@ -16,7 +16,7 @@ use Illuminate\Console\Command;
  */
 final class ProtectedCommand extends Command
 {
-    protected $signature = 'hifz:protected
+    protected $signature = 'backkeep:protected
         {action=list : list or delete}
         {name? : The protected copy to delete, as listed}';
 
@@ -41,7 +41,7 @@ final class ProtectedCommand extends Command
             return $this->delete($protected, $this->stringArgument('name'));
         }
 
-        $this->error('Use: hifz:protected list, or hifz:protected delete <name>.');
+        $this->error('Use: backkeep:protected list, or backkeep:protected delete <name>.');
 
         return self::FAILURE;
     }
@@ -75,7 +75,7 @@ final class ProtectedCommand extends Command
     private function delete(ProtectedCopy $protected, string $name): int
     {
         if (trim($name) === '') {
-            $this->error('Name the copy to delete: hifz:protected delete hifz-protected_2026-12-04_14-00-00');
+            $this->error('Name the copy to delete: backkeep:protected delete backkeep-protected_2026-12-04_14-00-00');
 
             return self::FAILURE;
         }

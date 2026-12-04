@@ -10,8 +10,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $logs = (string) config('hifz.tables.logs', 'hifz_backup_logs');
-        $backups = (string) config('hifz.tables.backups', 'hifz_backups');
+        $logs = (string) config('backkeep.tables.logs', 'backkeep_backup_logs');
+        $backups = (string) config('backkeep.tables.backups', 'backkeep_backups');
 
         Schema::create($logs, function (Blueprint $blueprint) use ($backups): void {
             $blueprint->id();
@@ -26,6 +26,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists((string) config('hifz.tables.logs', 'hifz_backup_logs'));
+        Schema::dropIfExists((string) config('backkeep.tables.logs', 'backkeep_backup_logs'));
     }
 };

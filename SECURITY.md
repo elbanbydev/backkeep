@@ -1,6 +1,6 @@
 # Security policy
 
-Hifz handles the two things a site cannot afford to lose: its database and its
+Backkeep handles the two things a site cannot afford to lose: its database and its
 files. A bug here is not a cosmetic bug.
 
 ## Reporting a vulnerability
@@ -10,10 +10,10 @@ Please do not open a public issue for anything that could let someone read,
 restore over, or delete a backup they should not touch. You will get an answer,
 and credit if you want it.
 
-## What Hifz does to stay safe
+## What Backkeep does to stay safe
 
-- **Restore is behind an explicit confirmation.** `hifz:restore` and
-  `Hifz::restore()` refuse to run unless the caller passes the force flag.
+- **Restore is behind an explicit confirmation.** `backkeep:restore` and
+  `Backkeep::restore()` refuse to run unless the caller passes the force flag.
   Replacing live data is never a side effect of a typo.
 - **Archives are checked before they are extracted.** An entry with `..`, an
   absolute path or a Windows drive letter aborts the restore instead of

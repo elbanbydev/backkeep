@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-use Hifz\Facades\Hifz;
+use Backkeep\Facades\Backkeep;
 
 it('reports a healthy setup', function (): void {
-    $check = Hifz::check();
+    $check = Backkeep::check();
 
     expect($check->ok())->toBeTrue()
         ->and($check->failures())->toBe([]);
 });
 
 it('reports missing destinations as a failure', function (): void {
-    config()->set('hifz.destinations.local.enabled', false);
+    config()->set('backkeep.destinations.local.enabled', false);
 
-    $check = Hifz::check();
+    $check = Backkeep::check();
 
     expect($check->ok())->toBeFalse();
 });

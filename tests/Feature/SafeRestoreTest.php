@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-use Hifz\Database\UnknownTables;
-use Hifz\Destinations\DestinationResolver;
-use Hifz\Exceptions\HifzException;
-use Hifz\Exceptions\RestoreFailedException;
-use Hifz\Facades\Hifz;
-use Hifz\Models\Backup;
-use Hifz\Support\OperationLock;
-use Hifz\Support\ProtectedCopy;
-use Hifz\Support\RestoreState;
+use Backkeep\Database\UnknownTables;
+use Backkeep\Destinations\DestinationResolver;
+use Backkeep\Exceptions\BackkeepException;
+use Backkeep\Exceptions\RestoreFailedException;
+use Backkeep\Facades\Backkeep;
+use Backkeep\Models\Backup;
+use Backkeep\Support\OperationLock;
+use Backkeep\Support\ProtectedCopy;
+use Backkeep\Support\RestoreState;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -23,28 +23,28 @@ it('previews a restore without touching the data', function (): void {
 
     DB::table('orders')->insert(['number' => 'A-1']);
 
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     DB::table('orders')->insert(['number' => 'A-2']);
 
-    $preview = Hifz::restorePreview($backup->getKey(), 'database');
+    $preview = Backkeep::restorePreview($backup->getKey(), 'database');
 
     expect($preview['statements'])->toBeGreaterThan(0)
         ->and(DB::table('orders')->count())->toBe(2);
 });
 
 it('restores behind the lock and comes back out of maintenance', function (): void {
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
-    Hifz::restore($backup->getKey(), 'database', true);
+    Backkeep::restore($backup->getKey(), 'database', true);
 
     expect(app()->isDownForMaintenance())->toBeFalse();
 });
 
 it('takes a full protected copy of the live state before replacing anything', function (): void {
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
-    $result = Hifz::restore($backup->getKey(), 'database', true);
+    $result = Backkeep::restore($backup->getKey(), 'database', true);
 
     $copies = app(ProtectedCopy::class)->all();
 
@@ -57,14 +57,14 @@ it('takes a full protected copy of the live state before replacing anything', fu
 });
 
 it('does not start a restore when the protected copy cannot be taken', function (): void {
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
-    $blocker = sys_get_temp_dir().'/hifz-blocker-'.bin2hex(random_bytes(4));
+    $blocker = sys_get_temp_dir().'/backkeep-blocker-'.bin2hex(random_bytes(4));
     file_put_contents($blocker, 'not a directory');
 
-    config()->set('hifz.restore.safety_path', $blocker.'/inside');
+    config()->set('backkeep.restore.safety_path', $blocker.'/inside');
 
-    expect(fn () => Hifz::restore($backup->getKey(), 'database', true))
+    expect(fn () => Backkeep::restore($backup->getKey(), 'database', true))
         ->toThrow(RestoreFailedException::class);
 
     @unlink($blocker);
@@ -77,12 +77,12 @@ it('does not start a restore when the protected copy cannot be taken', function 
 });
 
 it('fails before taking anything when the stored artifact is gone', function (): void {
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     $destinations = app(DestinationResolver::class)->all();
     $destinations['local']->delete($backup->fileName());
 
-    expect(fn () => Hifz::restore($backup->getKey(), 'database', true))
+    expect(fn () => Backkeep::restore($backup->getKey(), 'database', true))
         ->toThrow(RestoreFailedException::class);
 
     $marker = app(RestoreState::class)->read();
@@ -96,18 +96,18 @@ it('fails before taking anything when the stored artifact is gone', function ():
         ->and(app(ProtectedCopy::class)->all())->toBe([]);
 });
 
-it('lifts maintenance and clears the marker with hifz:recover', function (): void {
+it('lifts maintenance and clears the marker with backkeep:recover', function (): void {
     Artisan::call('down');
 
     expect(app()->isDownForMaintenance())->toBeTrue();
 
     app(RestoreState::class)->start(1, 'database_backup_x', 'database', [
-        'name' => 'hifz-protected_x',
-        'path' => '/tmp/hifz-protected_x.zip',
+        'name' => 'backkeep-protected_x',
+        'path' => '/tmp/backkeep-protected_x.zip',
         'size' => 1024,
     ], true);
 
-    $this->artisan('hifz:recover', ['--lift' => true])->assertSuccessful();
+    $this->artisan('backkeep:recover', ['--lift' => true])->assertSuccessful();
 
     expect(app()->isDownForMaintenance())->toBeFalse()
         ->and(app(RestoreState::class)->read())->toBeNull();
@@ -120,11 +120,11 @@ it('recovers from a throwaway copy and leaves the protected copy alone', functio
     });
 
     DB::table('invoices')->insert(['number' => 'INV-1']);
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
     DB::table('invoices')->insert(['number' => 'INV-2']);
 
     // The protected copy now holds INV-1 and INV-2; the restore puts back INV-1.
-    Hifz::restore($backup->getKey(), 'database', true);
+    Backkeep::restore($backup->getKey(), 'database', true);
     DB::purge('testing');
 
     $copy = app(ProtectedCopy::class)->all()[0];
@@ -138,7 +138,7 @@ it('recovers from a throwaway copy and leaves the protected copy alone', functio
         'size' => $copy['size'],
     ], false);
 
-    $this->artisan('hifz:recover', ['--restore-safety' => true, '--force' => true])->assertSuccessful();
+    $this->artisan('backkeep:recover', ['--restore-safety' => true, '--force' => true])->assertSuccessful();
 
     DB::purge('testing');
 
@@ -155,20 +155,20 @@ it('recovers from a throwaway copy and leaves the protected copy alone', functio
 });
 
 it('deletes a protected copy only when asked, and never through retention', function (): void {
-    $backup = Hifz::run('database');
-    Hifz::restore($backup->getKey(), 'database', true);
+    $backup = Backkeep::run('database');
+    Backkeep::restore($backup->getKey(), 'database', true);
 
     $copy = app(ProtectedCopy::class)->all()[0];
 
     // Cleanup and retention work on destinations; the protected copy is not one.
-    Hifz::clean();
-    config()->set('hifz.retention.max_count', 1);
-    Hifz::run('database');
+    Backkeep::clean();
+    config()->set('backkeep.retention.max_count', 1);
+    Backkeep::run('database');
 
     expect(is_file($copy['path']))->toBeTrue();
 
-    $this->artisan('hifz:protected', ['action' => 'list'])->assertSuccessful();
-    $this->artisan('hifz:protected', ['action' => 'delete', 'name' => $copy['name']])->assertSuccessful();
+    $this->artisan('backkeep:protected', ['action' => 'list'])->assertSuccessful();
+    $this->artisan('backkeep:protected', ['action' => 'delete', 'name' => $copy['name']])->assertSuccessful();
 
     expect(is_file($copy['path']))->toBeFalse()
         ->and(app(ProtectedCopy::class)->all())->toBe([]);
@@ -181,11 +181,11 @@ it('keeps the backup list intact when a database restore runs', function (): voi
     });
 
     DB::table('notes')->insert(['body' => 'one']);
-    $first = Hifz::run('database');
+    $first = Backkeep::run('database');
     DB::table('notes')->insert(['body' => 'two']);
-    $second = Hifz::run('database');
+    $second = Backkeep::run('database');
 
-    Hifz::restore($first->getKey(), 'database', true);
+    Backkeep::restore($first->getKey(), 'database', true);
     DB::purge('testing');
 
     expect(DB::table('notes')->count())->toBe(1)
@@ -194,7 +194,7 @@ it('keeps the backup list intact when a database restore runs', function (): voi
         ->and(Backup::query()->findOrFail($second->getKey())->isCompleted())->toBeTrue();
 
     // The backup that was restored can be restored again.
-    Hifz::restore($first->getKey(), 'database', true);
+    Backkeep::restore($first->getKey(), 'database', true);
 });
 
 it('is not left locked when the cache store lives in the database that was restored', function (): void {
@@ -202,8 +202,8 @@ it('is not left locked when the cache store lives in the database that was resto
     config()->set('cache.stores.database.connection', 'testing');
     config()->set('cache.stores.database.lock_connection', 'testing');
     app('cache')->forgetDriver('database');
-    app()->forgetInstance(Hifz\Support\OperationLock::class);
-    app()->forgetInstance(Hifz\HifzManager::class);
+    app()->forgetInstance(Backkeep\Support\OperationLock::class);
+    app()->forgetInstance(Backkeep\BackkeepManager::class);
 
     Schema::create('cache', function ($table): void {
         $table->string('key')->primary();
@@ -221,23 +221,23 @@ it('is not left locked when the cache store lives in the database that was resto
         $table->string('body');
     });
 
-    // The backup is taken while Hifz holds its own lock, so the dump holds it too.
-    $backup = Hifz::run('database');
-    Hifz::restore($backup->getKey(), 'database', true);
+    // The backup is taken while Backkeep holds its own lock, so the dump holds it too.
+    $backup = Backkeep::run('database');
+    Backkeep::restore($backup->getKey(), 'database', true);
     DB::purge('testing');
 
     // A second operation can start straight away.
-    expect(fn () => Hifz::run('database'))->not->toThrow(Hifz\Exceptions\HifzException::class);
+    expect(fn () => Backkeep::run('database'))->not->toThrow(Backkeep\Exceptions\BackkeepException::class);
 });
 
 it('leaves sessions and cache out of database dumps by default', function (): void {
-    $defaults = require __DIR__.'/../../config/hifz.php';
+    $defaults = require __DIR__.'/../../config/backkeep.php';
 
     expect($defaults['database']['exclude_tables'])->toEqualCanonicalizing(['sessions', 'cache', 'cache_locks']);
 });
 
 it('does not drop tables by default, and never on a driver that replaces the whole file', function (): void {
-    $defaults = require __DIR__.'/../../config/hifz.php';
+    $defaults = require __DIR__.'/../../config/backkeep.php';
 
     expect($defaults['restore']['drop_unknown_tables'])->toBeFalse();
 
@@ -245,19 +245,19 @@ it('does not drop tables by default, and never on a driver that replaces the who
         $table->id();
     });
 
-    $dump = tempnam(sys_get_temp_dir(), 'hifz-dump-');
+    $dump = tempnam(sys_get_temp_dir(), 'backkeep-dump-');
     file_put_contents($dump, "CREATE TABLE `other` (`id` int);\n");
 
     // SQLite restores swap the file, so there is nothing to drop afterwards.
     expect(UnknownTables::find(DB::connection(), $dump, []))->toBe([]);
 
-    config()->set('hifz.restore.drop_unknown_tables', true);
-    $backup = Hifz::run('database');
+    config()->set('backkeep.restore.drop_unknown_tables', true);
+    $backup = Backkeep::run('database');
     Schema::create('made_later', function ($table): void {
         $table->id();
     });
 
-    Hifz::restore($backup->getKey(), 'database', true);
+    Backkeep::restore($backup->getKey(), 'database', true);
     DB::purge('testing');
 
     // SQLite: the file swap already removed it. The MySQL path is covered by the demo run.
@@ -269,9 +269,9 @@ it('drops the lock a dead process left behind, and only when asked', function ()
     $lock = app(OperationLock::class);
     $lock->acquire(600);
 
-    expect(fn () => Hifz::run('database'))->toThrow(HifzException::class);
+    expect(fn () => Backkeep::run('database'))->toThrow(BackkeepException::class);
 
-    $this->artisan('hifz:unlock')->assertSuccessful();
+    $this->artisan('backkeep:unlock')->assertSuccessful();
 
-    expect(Hifz::run('database')->isCompleted())->toBeTrue();
+    expect(Backkeep::run('database')->isCompleted())->toBeTrue();
 });

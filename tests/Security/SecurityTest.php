@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-use Hifz\Facades\Hifz;
-use Hifz\Models\Backup;
-use Hifz\Ui\SettingsStore;
+use Backkeep\Facades\Backkeep;
+use Backkeep\Models\Backup;
+use Backkeep\Ui\SettingsStore;
 use Illuminate\Support\Facades\URL;
 
 it('sends a guest away from every page that can change or reveal data', function (): void {
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     $pages = [
-        '/hifz',
-        '/hifz/backups/'.$backup->getKey(),
-        '/hifz/health',
-        '/hifz/protected',
-        '/hifz/settings',
-        '/hifz/settings/advanced',
-        '/hifz/backups/'.$backup->getKey().'/download',
+        '/backkeep',
+        '/backkeep/backups/'.$backup->getKey(),
+        '/backkeep/health',
+        '/backkeep/protected',
+        '/backkeep/settings',
+        '/backkeep/settings/advanced',
+        '/backkeep/backups/'.$backup->getKey().'/download',
     ];
 
     foreach ($pages as $page) {
@@ -25,12 +25,12 @@ it('sends a guest away from every page that can change or reveal data', function
     }
 
     $actions = [
-        ['post', '/hifz/backups'],
-        ['delete', '/hifz/backups/'.$backup->getKey()],
-        ['post', '/hifz/backups/'.$backup->getKey().'/restore'],
-        ['post', '/hifz/health/destinations'],
-        ['put', '/hifz/settings'],
-        ['post', '/hifz/settings/reset'],
+        ['post', '/backkeep/backups'],
+        ['delete', '/backkeep/backups/'.$backup->getKey()],
+        ['post', '/backkeep/backups/'.$backup->getKey().'/restore'],
+        ['post', '/backkeep/health/destinations'],
+        ['put', '/backkeep/settings'],
+        ['post', '/backkeep/settings/reset'],
     ];
 
     foreach ($actions as [$method, $url]) {
@@ -42,9 +42,9 @@ it('sends a guest away from every page that can change or reveal data', function
 });
 
 it('serves a download only through a signed link that still matches', function (): void {
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
-    $signed = URL::temporarySignedRoute('hifz.download', now()->addMinutes(5), ['backup' => $backup->getKey()]);
+    $signed = URL::temporarySignedRoute('backkeep.download', now()->addMinutes(5), ['backup' => $backup->getKey()]);
 
     $this->get($signed)->assertOk();
 
@@ -58,31 +58,31 @@ it('serves a download only through a signed link that still matches', function (
     $this->get($signed.'x')->assertForbidden();
 
     // A link that expired.
-    $expired = URL::temporarySignedRoute('hifz.download', now()->subMinute(), ['backup' => $backup->getKey()]);
+    $expired = URL::temporarySignedRoute('backkeep.download', now()->subMinute(), ['backup' => $backup->getKey()]);
 
     $this->get($expired)->assertForbidden();
 
     // No signature at all.
-    $this->get('/hifz-download/backups/'.$backup->getKey())->assertForbidden();
+    $this->get('/backkeep-download/backups/'.$backup->getKey())->assertForbidden();
 });
 
 it('keeps secrets and boot settings out of the settings file, whatever is posted', function (): void {
     $store = app(SettingsStore::class);
 
     $saved = $store->save([
-        'hifz.archive.encryption.key' => 'attacker-key',
-        'hifz.ui.middleware' => ['web'],
-        'hifz.database.password' => 'hunter2',
-        'hifz.notifications.mail.to' => 'attacker@example.com',
-        'hifz.retention.max_count' => '9',
+        'backkeep.archive.encryption.key' => 'attacker-key',
+        'backkeep.ui.middleware' => ['web'],
+        'backkeep.database.password' => 'hunter2',
+        'backkeep.notifications.mail.to' => 'attacker@example.com',
+        'backkeep.retention.max_count' => '9',
     ]);
 
-    expect($saved)->toHaveKey('hifz.retention.max_count')
-        ->and($saved)->not->toHaveKey('hifz.archive.encryption.key')
-        ->and($saved)->not->toHaveKey('hifz.ui.middleware')
-        ->and($saved)->not->toHaveKey('hifz.database.password')
-        ->and(config('hifz.archive.encryption.key'))->not->toBe('attacker-key')
-        ->and(config('hifz.ui.middleware'))->not->toBe(['web']);
+    expect($saved)->toHaveKey('backkeep.retention.max_count')
+        ->and($saved)->not->toHaveKey('backkeep.archive.encryption.key')
+        ->and($saved)->not->toHaveKey('backkeep.ui.middleware')
+        ->and($saved)->not->toHaveKey('backkeep.database.password')
+        ->and(config('backkeep.archive.encryption.key'))->not->toBe('attacker-key')
+        ->and(config('backkeep.ui.middleware'))->not->toBe(['web']);
 
     $written = (string) file_get_contents($store->path());
 

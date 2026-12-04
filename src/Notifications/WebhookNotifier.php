@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Notifications;
+namespace Backkeep\Notifications;
 
-use Hifz\Models\Backup;
+use Backkeep\Models\Backup;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -23,7 +23,7 @@ final class WebhookNotifier
     public function completed(Backup $backup): void
     {
         $text = sprintf(
-            'Hifz: backup %s completed (%s, stored on %s)',
+            'Backkeep: backup %s completed (%s, stored on %s)',
             $backup->name,
             $backup->humanSize(),
             (string) $backup->destination,
@@ -39,7 +39,7 @@ final class WebhookNotifier
     public function failed(Backup $backup): void
     {
         $this->send(sprintf(
-            'Hifz: backup %s FAILED: %s',
+            'Backkeep: backup %s FAILED: %s',
             $backup->name,
             (string) $backup->error,
         ));
@@ -52,7 +52,7 @@ final class WebhookNotifier
     {
         $results = [];
 
-        $webhooks = $this->config->get('hifz.monitoring.webhooks', []);
+        $webhooks = $this->config->get('backkeep.monitoring.webhooks', []);
 
         if (! is_array($webhooks)) {
             return [];
@@ -83,7 +83,7 @@ final class WebhookNotifier
                 $response = Http::timeout(10)->post(trim($url), $payload);
 
                 if ($response->failed()) {
-                    Log::warning(sprintf('Hifz: the %s webhook answered HTTP %d, so the message was not delivered.', $driver, $response->status()));
+                    Log::warning(sprintf('Backkeep: the %s webhook answered HTTP %d, so the message was not delivered.', $driver, $response->status()));
                 }
 
                 $results[] = ['driver' => $driver, 'ok' => $response->successful(), 'detail' => 'HTTP '.$response->status()];
@@ -92,7 +92,7 @@ final class WebhookNotifier
                 $reason = str_replace(trim($url), '[webhook url]', $exception->getMessage());
 
                 // A webhook that fails is not a backup that fails, but it should not fail silently either.
-                Log::warning(sprintf('Hifz: the %s webhook could not be reached: %s', $driver, $reason));
+                Log::warning(sprintf('Backkeep: the %s webhook could not be reached: %s', $driver, $reason));
                 $results[] = ['driver' => $driver, 'ok' => false, 'detail' => $reason];
             }
         }

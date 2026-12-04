@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Support;
+namespace Backkeep\Support;
 
-use Hifz\Exceptions\HifzException;
+use Backkeep\Exceptions\BackkeepException;
 
 /**
  * SHA-256 of a backup artifact, read in chunks so a 4 GB archive does not
@@ -18,13 +18,13 @@ final class Checksum
     public static function ofFile(string $path): string
     {
         if (! is_file($path)) {
-            throw new HifzException(sprintf('There is no file at [%s] to check.', $path));
+            throw new BackkeepException(sprintf('There is no file at [%s] to check.', $path));
         }
 
         $hash = hash_file('sha256', $path);
 
         if ($hash === false) {
-            throw new HifzException(sprintf('Could not read [%s] to check it.', $path));
+            throw new BackkeepException(sprintf('Could not read [%s] to check it.', $path));
         }
 
         return $hash;

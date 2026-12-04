@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Enums;
+namespace Backkeep\Enums;
 
 enum BackupStatus: string
 {

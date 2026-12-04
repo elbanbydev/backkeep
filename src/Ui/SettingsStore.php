@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Ui;
+namespace Backkeep\Ui;
 
-use Hifz\Exceptions\HifzException;
+use Backkeep\Exceptions\BackkeepException;
 use Illuminate\Contracts\Config\Repository;
 
 /**
@@ -26,73 +26,73 @@ final class SettingsStore
      */
     public const EDITABLE = [
         // General
-        'hifz.enabled' => 'bool',
-        'hifz.environment' => 'string',
-        'hifz.environments' => 'lines',
-        'hifz.download.enabled' => 'bool',
-        'hifz.download.ttl' => 'int',
-        'hifz.ui.per_page' => 'int',
-        'hifz.ui.title' => 'string',
+        'backkeep.enabled' => 'bool',
+        'backkeep.environment' => 'string',
+        'backkeep.environments' => 'lines',
+        'backkeep.download.enabled' => 'bool',
+        'backkeep.download.ttl' => 'int',
+        'backkeep.ui.per_page' => 'int',
+        'backkeep.ui.title' => 'string',
         // Database
-        'hifz.database.connection' => 'string',
-        'hifz.database.chunk' => 'int',
-        'hifz.database.exclude_tables' => 'lines',
-        'hifz.database.dump.binary' => 'string',
-        'hifz.database.dump.timeout' => 'int',
-        'hifz.database.restore.binary' => 'string',
-        'hifz.database.restore.timeout' => 'int',
+        'backkeep.database.connection' => 'string',
+        'backkeep.database.chunk' => 'int',
+        'backkeep.database.exclude_tables' => 'lines',
+        'backkeep.database.dump.binary' => 'string',
+        'backkeep.database.dump.timeout' => 'int',
+        'backkeep.database.restore.binary' => 'string',
+        'backkeep.database.restore.timeout' => 'int',
         // Files and archive
-        'hifz.files.include' => 'lines',
-        'hifz.files.exclude' => 'lines',
-        'hifz.files.follow_links' => 'bool',
-        'hifz.archive.compression' => 'bool',
-        'hifz.archive.encryption.enabled' => 'bool',
-        'hifz.archive.temporary_path' => 'string',
+        'backkeep.files.include' => 'lines',
+        'backkeep.files.exclude' => 'lines',
+        'backkeep.files.follow_links' => 'bool',
+        'backkeep.archive.compression' => 'bool',
+        'backkeep.archive.encryption.enabled' => 'bool',
+        'backkeep.archive.temporary_path' => 'string',
         // Destinations (no usernames, passwords or keys: those stay in config)
-        'hifz.destinations.local.enabled' => 'bool',
-        'hifz.destinations.local.path' => 'string',
-        'hifz.destinations.local.secondary_path' => 'string',
-        'hifz.destinations.ftp.enabled' => 'bool',
-        'hifz.destinations.ftp.host' => 'string',
-        'hifz.destinations.ftp.port' => 'int',
-        'hifz.destinations.ftp.path' => 'string',
-        'hifz.destinations.ftp.passive' => 'bool',
-        'hifz.destinations.ftp.ssl' => 'bool',
-        'hifz.destinations.ftp.timeout' => 'int',
-        'hifz.destinations.disk.enabled' => 'bool',
-        'hifz.destinations.disk.disk' => 'string',
-        'hifz.destinations.disk.path' => 'string',
+        'backkeep.destinations.local.enabled' => 'bool',
+        'backkeep.destinations.local.path' => 'string',
+        'backkeep.destinations.local.secondary_path' => 'string',
+        'backkeep.destinations.ftp.enabled' => 'bool',
+        'backkeep.destinations.ftp.host' => 'string',
+        'backkeep.destinations.ftp.port' => 'int',
+        'backkeep.destinations.ftp.path' => 'string',
+        'backkeep.destinations.ftp.passive' => 'bool',
+        'backkeep.destinations.ftp.ssl' => 'bool',
+        'backkeep.destinations.ftp.timeout' => 'int',
+        'backkeep.destinations.disk.enabled' => 'bool',
+        'backkeep.destinations.disk.disk' => 'string',
+        'backkeep.destinations.disk.path' => 'string',
         // Retention, schedule, monitoring
-        'hifz.retention.max_count' => 'int',
-        'hifz.retention.auto_cleanup' => 'bool',
-        'hifz.retention.keep_failed' => 'bool',
-        'hifz.schedule.enabled' => 'bool',
-        'hifz.schedule.frequency' => 'string',
-        'hifz.schedule.hour' => 'int',
-        'hifz.schedule.minute' => 'int',
-        'hifz.schedule.type' => 'string',
-        'hifz.schedule.environment' => 'string',
-        'hifz.monitoring.stale_after_hours' => 'int',
-        'hifz.monitoring.minimum_free_megabytes' => 'int',
+        'backkeep.retention.max_count' => 'int',
+        'backkeep.retention.auto_cleanup' => 'bool',
+        'backkeep.retention.keep_failed' => 'bool',
+        'backkeep.schedule.enabled' => 'bool',
+        'backkeep.schedule.frequency' => 'string',
+        'backkeep.schedule.hour' => 'int',
+        'backkeep.schedule.minute' => 'int',
+        'backkeep.schedule.type' => 'string',
+        'backkeep.schedule.environment' => 'string',
+        'backkeep.monitoring.stale_after_hours' => 'int',
+        'backkeep.monitoring.minimum_free_megabytes' => 'int',
         // Restore
-        'hifz.restore.maintenance_mode' => 'bool',
-        'hifz.restore.safety_backup' => 'bool',
-        'hifz.restore.drop_unknown_tables' => 'bool',
-        'hifz.restore.safety_retries' => 'int',
-        'hifz.restore.safety_path' => 'string',
-        'hifz.restore.state_path' => 'string',
-        'hifz.lock_seconds' => 'int',
+        'backkeep.restore.maintenance_mode' => 'bool',
+        'backkeep.restore.safety_backup' => 'bool',
+        'backkeep.restore.drop_unknown_tables' => 'bool',
+        'backkeep.restore.safety_retries' => 'int',
+        'backkeep.restore.safety_path' => 'string',
+        'backkeep.restore.state_path' => 'string',
+        'backkeep.lock_seconds' => 'int',
         // Queue
-        'hifz.queue.sync' => 'bool',
-        'hifz.queue.connection' => 'string',
-        'hifz.queue.queue' => 'string',
-        'hifz.queue.timeout' => 'int',
+        'backkeep.queue.sync' => 'bool',
+        'backkeep.queue.connection' => 'string',
+        'backkeep.queue.queue' => 'string',
+        'backkeep.queue.timeout' => 'int',
         // Notifications (webhook URLs are secrets and stay in config)
-        'hifz.notifications.mail.enabled' => 'bool',
-        'hifz.notifications.mail.to' => 'list',
-        'hifz.notifications.mail.on_success' => 'bool',
-        'hifz.notifications.mail.on_failure' => 'bool',
-        'hifz.notifications.mail.include_download_links' => 'bool',
+        'backkeep.notifications.mail.enabled' => 'bool',
+        'backkeep.notifications.mail.to' => 'list',
+        'backkeep.notifications.mail.on_success' => 'bool',
+        'backkeep.notifications.mail.on_failure' => 'bool',
+        'backkeep.notifications.mail.include_download_links' => 'bool',
     ];
 
     /**
@@ -101,8 +101,8 @@ final class SettingsStore
      * @var array<string, list<string>>
      */
     public const CHOICES = [
-        'hifz.schedule.frequency' => ['daily', 'weekly', 'monthly'],
-        'hifz.schedule.type' => ['full', 'database', 'files'],
+        'backkeep.schedule.frequency' => ['daily', 'weekly', 'monthly'],
+        'backkeep.schedule.type' => ['full', 'database', 'files'],
     ];
 
     /**
@@ -111,34 +111,34 @@ final class SettingsStore
      * @var array<string, array{int, int}>
      */
     private const RANGES = [
-        'hifz.database.chunk' => [1, 100000],
-        'hifz.database.dump.timeout' => [1, 86400],
-        'hifz.database.restore.timeout' => [1, 86400],
-        'hifz.destinations.ftp.port' => [1, 65535],
-        'hifz.destinations.ftp.timeout' => [1, 3600],
-        'hifz.retention.max_count' => [1, 100000],
-        'hifz.schedule.hour' => [0, 23],
-        'hifz.schedule.minute' => [0, 59],
-        'hifz.monitoring.stale_after_hours' => [1, 8760],
-        'hifz.monitoring.minimum_free_megabytes' => [0, 100000000],
-        'hifz.restore.safety_retries' => [1, 20],
-        'hifz.lock_seconds' => [60, 604800],
-        'hifz.queue.timeout' => [60, 86400],
-        'hifz.download.ttl' => [1, 525600],
-        'hifz.ui.per_page' => [5, 200],
+        'backkeep.database.chunk' => [1, 100000],
+        'backkeep.database.dump.timeout' => [1, 86400],
+        'backkeep.database.restore.timeout' => [1, 86400],
+        'backkeep.destinations.ftp.port' => [1, 65535],
+        'backkeep.destinations.ftp.timeout' => [1, 3600],
+        'backkeep.retention.max_count' => [1, 100000],
+        'backkeep.schedule.hour' => [0, 23],
+        'backkeep.schedule.minute' => [0, 59],
+        'backkeep.monitoring.stale_after_hours' => [1, 8760],
+        'backkeep.monitoring.minimum_free_megabytes' => [0, 100000000],
+        'backkeep.restore.safety_retries' => [1, 20],
+        'backkeep.lock_seconds' => [60, 604800],
+        'backkeep.queue.timeout' => [60, 86400],
+        'backkeep.download.ttl' => [1, 525600],
+        'backkeep.ui.per_page' => [5, 200],
     ];
 
     public function __construct(private readonly Repository $config) {}
 
     public function path(): string
     {
-        $configured = $this->config->get('hifz.ui.settings_path');
+        $configured = $this->config->get('backkeep.ui.settings_path');
 
         if (is_string($configured) && trim($configured) !== '') {
             return $configured;
         }
 
-        return storage_path('app/hifz/settings.json');
+        return storage_path('app/backkeep/settings.json');
     }
 
     /**
@@ -214,11 +214,11 @@ final class SettingsStore
 
             $value = $this->coerce($key, $type, $input[$key]);
 
-            if ($key === 'hifz.archive.encryption.enabled' && $value === true) {
-                $encryptionKey = $this->config->get('hifz.archive.encryption.key');
+            if ($key === 'backkeep.archive.encryption.enabled' && $value === true) {
+                $encryptionKey = $this->config->get('backkeep.archive.encryption.key');
 
                 if (! is_string($encryptionKey) || trim($encryptionKey) === '') {
-                    throw new HifzException('Encryption needs a key, and the key is only ever set in config (HIFZ_ENCRYPTION_KEY). Set it there first.');
+                    throw new BackkeepException('Encryption needs a key, and the key is only ever set in config (BACKKEEP_ENCRYPTION_KEY). Set it there first.');
                 }
             }
 
@@ -252,13 +252,13 @@ final class SettingsStore
         $directory = dirname($path);
 
         if (! is_dir($directory) && ! @mkdir($directory, 0750, true) && ! is_dir($directory)) {
-            throw new HifzException(sprintf('Could not create [%s] to save settings.', $directory));
+            throw new BackkeepException(sprintf('Could not create [%s] to save settings.', $directory));
         }
 
         $encoded = json_encode($values, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
         if ($encoded === false || @file_put_contents($path, $encoded."\n") === false) {
-            throw new HifzException(sprintf('Could not write settings to [%s].', $path));
+            throw new BackkeepException(sprintf('Could not write settings to [%s].', $path));
         }
 
         @chmod($path, 0640);
@@ -280,11 +280,11 @@ final class SettingsStore
         $text = is_scalar($value) ? trim((string) $value) : '';
 
         if (isset(self::CHOICES[$key]) && ! in_array($text, self::CHOICES[$key], true)) {
-            throw new HifzException(sprintf('[%s] has to be one of: %s.', $key, implode(', ', self::CHOICES[$key])));
+            throw new BackkeepException(sprintf('[%s] has to be one of: %s.', $key, implode(', ', self::CHOICES[$key])));
         }
 
-        if (in_array($key, ['hifz.environment', 'hifz.destinations.local.path'], true) && $text === '') {
-            throw new HifzException(sprintf('[%s] cannot be empty.', $key));
+        if (in_array($key, ['backkeep.environment', 'backkeep.destinations.local.path'], true) && $text === '') {
+            throw new BackkeepException(sprintf('[%s] cannot be empty.', $key));
         }
 
         return $text === '' ? null : $text;
@@ -308,14 +308,14 @@ final class SettingsStore
 
         $clean = array_values(array_unique($clean));
 
-        if (in_array($key, ['hifz.files.include', 'hifz.environments'], true) && $clean === []) {
-            throw new HifzException(sprintf('[%s] needs at least one entry.', $key));
+        if (in_array($key, ['backkeep.files.include', 'backkeep.environments'], true) && $clean === []) {
+            throw new BackkeepException(sprintf('[%s] needs at least one entry.', $key));
         }
 
-        if ($key === 'hifz.files.include') {
+        if ($key === 'backkeep.files.include') {
             foreach ($clean as $path) {
                 if (! file_exists($path) && ! file_exists(base_path($path))) {
-                    throw new HifzException(sprintf('The path [%s] does not exist, so a backup would silently skip it.', $path));
+                    throw new BackkeepException(sprintf('The path [%s] does not exist, so a backup would silently skip it.', $path));
                 }
             }
         }
@@ -326,20 +326,20 @@ final class SettingsStore
     private function integer(string $key, mixed $value): int
     {
         if (! is_numeric($value)) {
-            throw new HifzException(sprintf('[%s] has to be a number.', $key));
+            throw new BackkeepException(sprintf('[%s] has to be a number.', $key));
         }
 
         $number = (int) $value;
 
         if ($number < 0) {
-            throw new HifzException(sprintf('[%s] cannot be negative.', $key));
+            throw new BackkeepException(sprintf('[%s] cannot be negative.', $key));
         }
 
         if (isset(self::RANGES[$key])) {
             [$min, $max] = self::RANGES[$key];
 
             if ($number < $min || $number > $max) {
-                throw new HifzException(sprintf('[%s] has to be between %d and %d.', $key, $min, $max));
+                throw new BackkeepException(sprintf('[%s] has to be between %d and %d.', $key, $min, $max));
             }
         }
 

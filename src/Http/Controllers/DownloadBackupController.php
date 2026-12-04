@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Http\Controllers;
+namespace Backkeep\Http\Controllers;
 
-use Hifz\Contracts\Destination;
-use Hifz\Destinations\DestinationResolver;
-use Hifz\Models\Backup;
+use Backkeep\Contracts\Destination;
+use Backkeep\Destinations\DestinationResolver;
+use Backkeep\Models\Backup;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Serves a stored backup through a signed, expiring link.
  *
- * The route is off unless hifz.download.enabled is true, and the link is
+ * The route is off unless backkeep.download.enabled is true, and the link is
  * signed, so a guessed id cannot pull someone's database off the server.
  */
 final class DownloadBackupController
@@ -31,7 +31,7 @@ final class DownloadBackupController
             abort(404, 'This backup is no longer stored anywhere.');
         }
 
-        $temporary = tempnam(sys_get_temp_dir(), 'hifz-download-');
+        $temporary = tempnam(sys_get_temp_dir(), 'backkeep-download-');
 
         if ($temporary === false) {
             abort(500, 'Could not prepare the download.');

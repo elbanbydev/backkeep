@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Hifz\Enums\BackupType;
-use Hifz\Support\ArtifactNamer;
+use Backkeep\Enums\BackupType;
+use Backkeep\Support\ArtifactNamer;
 
 it('names a full backup', function (): void {
     $name = ArtifactNamer::for(BackupType::Full, new DateTimeImmutable('2026-12-04 03:08:13'), true, false);

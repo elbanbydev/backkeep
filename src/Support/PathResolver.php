@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Support;
+namespace Backkeep\Support;
 
 /**
  * Turns the paths people write in configuration into absolute paths.

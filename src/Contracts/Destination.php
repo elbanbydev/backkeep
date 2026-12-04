@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Contracts;
+namespace Backkeep\Contracts;
 
-use Hifz\Exceptions\DestinationException;
+use Backkeep\Exceptions\DestinationException;
 
 /**
  * Somewhere a finished backup artifact can live.

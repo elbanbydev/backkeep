@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Database;
+namespace Backkeep\Database;
 
-use Hifz\Contracts\DatabaseDumper;
-use Hifz\Exceptions\BackupFailedException;
-use Hifz\Support\ProcessRunner;
+use Backkeep\Contracts\DatabaseDumper;
+use Backkeep\Exceptions\BackupFailedException;
+use Backkeep\Support\ProcessRunner;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\DatabaseManager;
 
@@ -23,14 +23,14 @@ final class DumperFactory
 
     public function make(): DatabaseDumper
     {
-        $configured = $this->config->get('hifz.database.connection');
+        $configured = $this->config->get('backkeep.database.connection');
         $name = is_string($configured) && trim($configured) !== '' ? trim($configured) : null;
 
         $connection = $this->database->connection($name);
         $driver = $connection->getDriverName();
 
-        $chunk = (int) $this->config->get('hifz.database.chunk', 500);
-        $excluded = $this->config->get('hifz.database.exclude_tables', []);
+        $chunk = (int) $this->config->get('backkeep.database.chunk', 500);
+        $excluded = $this->config->get('backkeep.database.exclude_tables', []);
         $excludeTables = [];
 
         if (is_array($excluded)) {
@@ -52,18 +52,18 @@ final class DumperFactory
                     'username' => (string) ($connection->getConfig('username') ?? ''),
                     'password' => (string) ($connection->getConfig('password') ?? ''),
                 ],
-                $this->config->get('hifz.database.dump.binary') === null
+                $this->config->get('backkeep.database.dump.binary') === null
                     ? null
-                    : (string) $this->config->get('hifz.database.dump.binary'),
-                $this->config->get('hifz.database.restore.binary') === null
+                    : (string) $this->config->get('backkeep.database.dump.binary'),
+                $this->config->get('backkeep.database.restore.binary') === null
                     ? null
-                    : (string) $this->config->get('hifz.database.restore.binary'),
-                (int) $this->config->get('hifz.database.dump.timeout', 600),
+                    : (string) $this->config->get('backkeep.database.restore.binary'),
+                (int) $this->config->get('backkeep.database.dump.timeout', 600),
                 $this->runner,
                 $connection,
             ),
             default => throw new BackupFailedException(sprintf(
-                'Hifz cannot dump a [%s] connection. Supported drivers: mysql, mariadb, sqlite, pgsql.',
+                'Backkeep cannot dump a [%s] connection. Supported drivers: mysql, mariadb, sqlite, pgsql.',
                 $driver,
             )),
         };

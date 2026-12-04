@@ -13,9 +13,9 @@ the day the server is gone.
 ```php
 'destinations' => [
     'disks' => [
-        's3'  => ['disk' => 's3',  'path' => 'hifz', 'attempts' => 3],
-        'r2'  => ['disk' => 'r2',  'path' => 'hifz'],
-        'nas' => ['disk' => 'local-nas', 'path' => 'hifz'],
+        's3'  => ['disk' => 's3',  'path' => 'backkeep', 'attempts' => 3],
+        'r2'  => ['disk' => 'r2',  'path' => 'backkeep'],
+        'nas' => ['disk' => 'local-nas', 'path' => 'backkeep'],
     ],
 ],
 ```
@@ -31,7 +31,7 @@ destination that accepted the file.
 - **A failing disk does not lose the backup.** If S3 refuses, the run continues
   to R2 and the operation log records the failure on `store:s3`. The backup is
   then `completed` with a warning ("Stored, but not on every destination: s3"),
-  shown by `hifz:run`, in the alert and on the backup row, and `hifz:doctor`
+  shown by `backkeep:run`, in the alert and on the backup row, and `backkeep:doctor`
   keeps flagging it until the next run reaches every destination.
 - **A restore does not depend on the primary.** The artifact is pulled from the
   recorded destination and, if that copy is gone, from the other destinations
@@ -43,7 +43,7 @@ destination that accepted the file.
 ## Checking it before you need it
 
 ```bash
-php artisan hifz:destinations
+php artisan backkeep:destinations
 ```
 
 Writes a probe file to every destination, reads its size back, deletes it, and

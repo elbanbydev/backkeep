@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Jobs;
+namespace Backkeep\Jobs;
 
-use Hifz\BackupRunner;
-use Hifz\Enums\BackupType;
+use Backkeep\BackupRunner;
+use Backkeep\Enums\BackupType;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Destinations;
+namespace Backkeep\Destinations;
 
-use Hifz\Contracts\Destination;
+use Backkeep\Contracts\Destination;
 
 /**
  * Retries a destination that fails for a moment.

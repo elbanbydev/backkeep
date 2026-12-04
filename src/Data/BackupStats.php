@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Data;
+namespace Backkeep\Data;
 
 final class BackupStats
 {

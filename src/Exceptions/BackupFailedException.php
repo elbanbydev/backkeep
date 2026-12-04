@@ -2,6 +2,6 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Exceptions;
+namespace Backkeep\Exceptions;
 
-class BackupFailedException extends HifzException {}
+class BackupFailedException extends BackkeepException {}

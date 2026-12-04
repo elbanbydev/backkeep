@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Models;
+namespace Backkeep\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,7 +35,7 @@ class BackupLog extends Model
 
     public function getTable(): string
     {
-        return (string) config('hifz.tables.logs', 'hifz_backup_logs');
+        return (string) config('backkeep.tables.logs', 'backkeep_backup_logs');
     }
 
     /**

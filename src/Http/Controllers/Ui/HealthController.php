@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Http\Controllers\Ui;
+namespace Backkeep\Http\Controllers\Ui;
 
-use Hifz\Destinations\DestinationProbe;
-use Hifz\Exceptions\HifzException;
-use Hifz\Health\HealthChecker;
-use Hifz\HifzManager;
+use Backkeep\BackkeepManager;
+use Backkeep\Destinations\DestinationProbe;
+use Backkeep\Exceptions\BackkeepException;
+use Backkeep\Health\HealthChecker;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\View as ViewFactory;
@@ -20,19 +20,19 @@ final class HealthController
 {
     public function __construct(
         private readonly HealthChecker $health,
-        private readonly HifzManager $hifz,
+        private readonly BackkeepManager $backkeep,
         private readonly DestinationProbe $probe,
     ) {}
 
     public function show(): View
     {
         /** @var view-string $view */
-        $view = 'hifz::health';
+        $view = 'backkeep::health';
 
         return ViewFactory::make($view, [
             'health' => $this->health->check(),
-            'system' => $this->hifz->check(),
-            'probe' => session('hifz_probe'),
+            'system' => $this->backkeep->check(),
+            'probe' => session('backkeep_probe'),
         ]);
     }
 
@@ -40,10 +40,10 @@ final class HealthController
     {
         try {
             $results = $this->probe->run();
-        } catch (HifzException $exception) {
-            return redirect()->route('hifz.ui.health')->with('hifz_error', $exception->getMessage());
+        } catch (BackkeepException $exception) {
+            return redirect()->route('backkeep.ui.health')->with('backkeep_error', $exception->getMessage());
         }
 
-        return redirect()->route('hifz.ui.health')->with('hifz_probe', $results);
+        return redirect()->route('backkeep.ui.health')->with('backkeep_probe', $results);
     }
 }

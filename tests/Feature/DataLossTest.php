@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use Hifz\Enums\BackupStatus;
-use Hifz\Exceptions\RestoreFailedException;
-use Hifz\Facades\Hifz;
-use Hifz\Models\Backup;
-use Hifz\Support\Checksum;
-use Hifz\Tests\Support\FlakyDisk;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Exceptions\RestoreFailedException;
+use Backkeep\Facades\Backkeep;
+use Backkeep\Models\Backup;
+use Backkeep\Support\Checksum;
+use Backkeep\Tests\Support\FlakyDisk;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -25,7 +25,7 @@ it('fails the restore instead of the data when the dump inside the archive is ga
     invoicesTable();
     DB::table('invoices')->insert(['number' => 'INV-1']);
 
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     DB::table('invoices')->insert(['number' => 'INV-2']);
 
@@ -49,7 +49,7 @@ it('fails the restore instead of the data when the dump inside the archive is ga
 
     Backup::query()->whereKey($backup->getKey())->update(['checksum' => Checksum::ofFile($path)]);
 
-    expect(fn () => Hifz::restore((int) $backup->getKey(), 'database', true))
+    expect(fn () => Backkeep::restore((int) $backup->getKey(), 'database', true))
         ->toThrow(RestoreFailedException::class);
 
     // Refused before the live database was replaced, so both rows are still
@@ -58,32 +58,32 @@ it('fails the restore instead of the data when the dump inside the archive is ga
 
     expect(DB::table('invoices')->orderBy('id')->pluck('number')->all())->toBe(['INV-1', 'INV-2'])
         ->and(app()->isDownForMaintenance())->toBeFalse()
-        ->and(Artisan::call('hifz:recover'))->toBe(0);
+        ->and(Artisan::call('backkeep:recover'))->toBe(0);
 });
 
 it('does not record a destination whose connection died mid-upload', function (): void {
     Storage::extend('flaky', fn () => new FlakyDisk);
 
-    config()->set('filesystems.disks.hifz_flaky', ['driver' => 'flaky']);
-    config()->set('hifz.destinations.disks', [
-        'offsite' => ['disk' => 'hifz_flaky', 'path' => 'b', 'attempts' => 2],
+    config()->set('filesystems.disks.backkeep_flaky', ['driver' => 'flaky']);
+    config()->set('backkeep.destinations.disks', [
+        'offsite' => ['disk' => 'backkeep_flaky', 'path' => 'b', 'attempts' => 2],
     ]);
 
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     expect($backup->status)->toBe(BackupStatus::Completed)
         ->and($backup->locations)->not->toHaveKey('offsite')
         ->and((string) $backup->error)->toContain('not on every destination')
         ->and(is_file((string) $backup->path))->toBeTrue()
         ->and(Checksum::ofFile((string) $backup->path))->toBe((string) $backup->checksum)
-        ->and(Hifz::restorePreview((int) $backup->getKey(), 'database'))->not->toBeNull();
+        ->and(Backkeep::restorePreview((int) $backup->getKey(), 'database'))->not->toBeNull();
 });
 
 it('never lets retention take the only good backup when the newest run failed', function (): void {
-    config()->set('hifz.retention.max_count', 1);
-    config()->set('hifz.retention.auto_cleanup', false);
+    config()->set('backkeep.retention.max_count', 1);
+    config()->set('backkeep.retention.auto_cleanup', false);
 
-    $good = Hifz::run('database');
+    $good = Backkeep::run('database');
 
     Backup::query()->create([
         'name' => 'failed-after-it',
@@ -97,17 +97,17 @@ it('never lets retention take the only good backup when the newest run failed', 
         'updated_at' => now()->addMinutes(5),
     ]);
 
-    expect(Hifz::clean())->toBe(0)
+    expect(Backkeep::clean())->toBe(0)
         ->and(Backup::query()->whereKey($good->getKey())->exists())->toBeTrue()
         ->and(is_file((string) $good->path))->toBeTrue();
 });
 
 it('prunes failed rows only when asked to, and the good backup still stays', function (): void {
-    config()->set('hifz.retention.max_count', 1);
-    config()->set('hifz.retention.keep_failed', false);
-    config()->set('hifz.retention.auto_cleanup', false);
+    config()->set('backkeep.retention.max_count', 1);
+    config()->set('backkeep.retention.keep_failed', false);
+    config()->set('backkeep.retention.auto_cleanup', false);
 
-    $good = Hifz::run('database');
+    $good = Backkeep::run('database');
 
     Backup::query()->create([
         'name' => 'failed-after-it',
@@ -121,7 +121,7 @@ it('prunes failed rows only when asked to, and the good backup still stays', fun
         'updated_at' => now()->addMinutes(5),
     ]);
 
-    expect(Hifz::clean())->toBe(1)
+    expect(Backkeep::clean())->toBe(1)
         ->and(Backup::query()->whereKey($good->getKey())->exists())->toBeTrue()
         ->and(Backup::query()->count())->toBe(1);
 });
@@ -130,7 +130,7 @@ it('refuses a SQLite dump that was cut short, before it replaces the live databa
     invoicesTable();
     DB::table('invoices')->insert(['number' => 'INV-1']);
 
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
     DB::table('invoices')->insert(['number' => 'INV-2']);
 
     // Half a database file, inside an archive whose checksum is correct
@@ -153,7 +153,7 @@ it('refuses a SQLite dump that was cut short, before it replaces the live databa
 
     Backup::query()->whereKey($backup->getKey())->update(['checksum' => Checksum::ofFile($path)]);
 
-    expect(fn () => Hifz::restore((int) $backup->getKey(), 'database', true))
+    expect(fn () => Backkeep::restore((int) $backup->getKey(), 'database', true))
         ->toThrow(RestoreFailedException::class);
 
     DB::purge('testing');

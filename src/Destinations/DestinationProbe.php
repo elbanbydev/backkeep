@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Destinations;
+namespace Backkeep\Destinations;
 
-use Hifz\Exceptions\HifzException;
+use Backkeep\Exceptions\BackkeepException;
 
 /**
  * Proves destinations can take a file: writes a small probe, reads the size
- * back and removes it again. Shared by `hifz:destinations` and the admin UI.
+ * back and removes it again. Shared by `backkeep:destinations` and the admin UI.
  */
 final class DestinationProbe
 {
@@ -22,17 +22,17 @@ final class DestinationProbe
         $all = $this->destinations->all();
 
         if ($all === []) {
-            throw new HifzException('No destination is enabled.');
+            throw new BackkeepException('No destination is enabled.');
         }
 
-        $probe = tempnam(sys_get_temp_dir(), 'hifz-probe-');
+        $probe = tempnam(sys_get_temp_dir(), 'backkeep-probe-');
 
         if ($probe === false) {
-            throw new HifzException('Could not create a probe file.');
+            throw new BackkeepException('Could not create a probe file.');
         }
 
-        file_put_contents($probe, 'hifz destination probe');
-        $name = 'hifz-probe-'.bin2hex(random_bytes(4)).'.txt';
+        file_put_contents($probe, 'backkeep destination probe');
+        $name = 'backkeep-probe-'.bin2hex(random_bytes(4)).'.txt';
         $rows = [];
 
         foreach ($all as $key => $destination) {

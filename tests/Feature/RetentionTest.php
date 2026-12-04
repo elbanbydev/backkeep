@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-use Hifz\Enums\BackupStatus;
-use Hifz\Facades\Hifz;
-use Hifz\Models\Backup;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Facades\Backkeep;
+use Backkeep\Models\Backup;
 
 it('keeps only the newest backups', function (): void {
-    config()->set('hifz.retention.max_count', 1);
-    config()->set('hifz.retention.auto_cleanup', true);
+    config()->set('backkeep.retention.max_count', 1);
+    config()->set('backkeep.retention.auto_cleanup', true);
 
-    $first = Hifz::run('database');
-    $second = Hifz::run('database');
+    $first = Backkeep::run('database');
+    $second = Backkeep::run('database');
 
     expect($first->status)->toBe(BackupStatus::Completed)
         ->and($second->status)->toBe(BackupStatus::Completed)
@@ -21,15 +21,15 @@ it('keeps only the newest backups', function (): void {
 });
 
 it('reports what a manual clean would remove', function (): void {
-    config()->set('hifz.retention.max_count', 1);
-    config()->set('hifz.retention.auto_cleanup', false);
+    config()->set('backkeep.retention.max_count', 1);
+    config()->set('backkeep.retention.auto_cleanup', false);
 
-    Hifz::run('database');
-    Hifz::run('database');
+    Backkeep::run('database');
+    Backkeep::run('database');
 
-    expect(Hifz::clean(true))->toBe(1)
+    expect(Backkeep::clean(true))->toBe(1)
         ->and(Backup::query()->count())->toBe(2);
 
-    expect(Hifz::clean())->toBe(1)
+    expect(Backkeep::clean())->toBe(1)
         ->and(Backup::query()->count())->toBe(1);
 });

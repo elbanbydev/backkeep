@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Console;
+namespace Backkeep\Console;
 
-use Hifz\HifzManager;
+use Backkeep\BackkeepManager;
 use Illuminate\Console\Command;
 
 final class StatsCommand extends Command
 {
-    protected $signature = 'hifz:stats';
+    protected $signature = 'backkeep:stats';
 
     protected $description = 'Show how many backups ran, how many succeeded, and how much space they take.';
 
-    public function handle(HifzManager $hifz): int
+    public function handle(BackkeepManager $backkeep): int
     {
-        $stats = $hifz->stats();
+        $stats = $backkeep->stats();
 
         $this->table(['Metric', 'Value'], [
             ['Backups', (string) $stats->total],

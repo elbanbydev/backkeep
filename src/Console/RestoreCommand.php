@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Console;
+namespace Backkeep\Console;
 
-use Hifz\Enums\RestoreType;
-use Hifz\Exceptions\RestoreFailedException;
-use Hifz\HifzManager;
+use Backkeep\BackkeepManager;
+use Backkeep\Enums\RestoreType;
+use Backkeep\Exceptions\RestoreFailedException;
 use Illuminate\Console\Command;
 
 final class RestoreCommand extends Command
 {
-    protected $signature = 'hifz:restore
+    protected $signature = 'backkeep:restore
         {id : The backup id}
         {--type=full : database, files or full}
         {--force : Confirm that live data may be replaced}
@@ -19,7 +19,7 @@ final class RestoreCommand extends Command
 
     protected $description = 'Restore a backup over the current database and files.';
 
-    public function handle(HifzManager $hifz): int
+    public function handle(BackkeepManager $backkeep): int
     {
         $input = $this->option('type');
 
@@ -33,7 +33,7 @@ final class RestoreCommand extends Command
 
         if ((bool) $this->option('dry-run')) {
             try {
-                $preview = $hifz->restorePreview((int) $this->argument('id'), $type);
+                $preview = $backkeep->restorePreview((int) $this->argument('id'), $type);
             } catch (RestoreFailedException $exception) {
                 $this->error($exception->getMessage());
 
@@ -56,7 +56,7 @@ final class RestoreCommand extends Command
         }
 
         try {
-            $result = $hifz->restore((int) $this->argument('id'), $type, true);
+            $result = $backkeep->restore((int) $this->argument('id'), $type, true);
         } catch (RestoreFailedException $exception) {
             $this->error($exception->getMessage());
 

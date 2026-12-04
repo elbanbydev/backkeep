@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Health;
+namespace Backkeep\Health;
 
-use Hifz\Destinations\DestinationResolver;
-use Hifz\Enums\BackupStatus;
-use Hifz\Models\Backup;
+use Backkeep\Destinations\DestinationResolver;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Models\Backup;
 use Illuminate\Contracts\Config\Repository;
 
 /**
@@ -32,7 +32,7 @@ final class HealthChecker
             ->orderByDesc('created_at')
             ->first();
 
-        $staleAfterHours = (int) $this->config->get('hifz.monitoring.stale_after_hours', 48);
+        $staleAfterHours = (int) $this->config->get('backkeep.monitoring.stale_after_hours', 48);
         $hours = null;
 
         if ($last instanceof Backup && $last->created_at !== null) {
@@ -93,7 +93,7 @@ final class HealthChecker
         }
 
         $free = @disk_free_space(sys_get_temp_dir());
-        $minimum = (int) $this->config->get('hifz.monitoring.minimum_free_megabytes', 512) * 1024 * 1024;
+        $minimum = (int) $this->config->get('backkeep.monitoring.minimum_free_megabytes', 512) * 1024 * 1024;
 
         $items[] = [
             'label' => 'Free space where the archive is built',
@@ -101,7 +101,7 @@ final class HealthChecker
             'detail' => $free === false ? 'unknown' : sprintf('%.1f GB', $free / 1073741824),
         ];
 
-        $scheduleEnabled = (bool) $this->config->get('hifz.schedule.enabled', false);
+        $scheduleEnabled = (bool) $this->config->get('backkeep.schedule.enabled', false);
         $items[] = [
             'label' => 'Schedule',
             'ok' => $scheduleEnabled || $last instanceof Backup,

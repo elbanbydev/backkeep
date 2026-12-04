@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Http\Controllers\Ui;
+namespace Backkeep\Http\Controllers\Ui;
 
-use Hifz\Exceptions\HifzException;
-use Hifz\Ui\SettingsStore;
+use Backkeep\Exceptions\BackkeepException;
+use Backkeep\Ui\SettingsStore;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +31,7 @@ final class SettingsController
         }
 
         /** @var view-string $view */
-        $view = 'hifz::settings';
+        $view = 'backkeep::settings';
 
         return ViewFactory::make($view, [
             'tab' => $tab,
@@ -54,13 +54,13 @@ final class SettingsController
 
         try {
             $saved = $this->settings->save($input);
-        } catch (HifzException $exception) {
-            return back()->with('hifz_error', $exception->getMessage());
+        } catch (BackkeepException $exception) {
+            return back()->with('backkeep_error', $exception->getMessage());
         }
 
         return redirect()
-            ->route('hifz.ui.settings', ['tab' => $tab])
-            ->with('hifz_status', sprintf('Saved %d setting(s).', count($saved)));
+            ->route('backkeep.ui.settings', ['tab' => $tab])
+            ->with('backkeep_status', sprintf('Saved %d setting(s).', count($saved)));
     }
 
     public function reset(): RedirectResponse
@@ -68,7 +68,7 @@ final class SettingsController
         $this->settings->reset();
 
         return redirect()
-            ->route('hifz.ui.settings')
-            ->with('hifz_status', 'Saved settings cleared. The config file decides again.');
+            ->route('backkeep.ui.settings')
+            ->with('backkeep_status', 'Saved settings cleared. The config file decides again.');
     }
 }

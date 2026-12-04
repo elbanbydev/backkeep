@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Database;
+namespace Backkeep\Database;
 
-use Hifz\Contracts\DatabaseDumper;
-use Hifz\Exceptions\BackupFailedException;
-use Hifz\Support\StatementSplitter;
+use Backkeep\Contracts\DatabaseDumper;
+use Backkeep\Exceptions\BackupFailedException;
+use Backkeep\Support\StatementSplitter;
 use PDO;
 
 /**
@@ -40,7 +40,7 @@ final class MySqlDumper implements DatabaseDumper
         $timeZone = $this->enterUtc();
 
         try {
-            $this->write($handle, "-- Hifz database backup\n-- Taken: ".date('c')."\n\n");
+            $this->write($handle, "-- Backkeep database backup\n-- Taken: ".date('c')."\n\n");
             $this->write($handle, "SET NAMES utf8mb4;\nSET SESSION sql_mode='NO_AUTO_VALUE_ON_ZERO';\nSET TIME_ZONE='+00:00';\nSET FOREIGN_KEY_CHECKS=0;\nSET UNIQUE_CHECKS=0;\n\n");
 
             foreach ($this->tables() as $table) {

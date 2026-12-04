@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', (string) config('hifz.ui.title', 'Hifz backups'))</title>
+    <title>@yield('title', (string) config('backkeep.ui.title', 'Backkeep backups'))</title>
     <style>
         :root {
             --ink: #14201b; --muted: #63736c; --line: #e2e8e4; --bg: #f6f8f7;
@@ -83,21 +83,21 @@
 <body>
 <header class="topbar">
     <div class="wrap">
-        <a class="brand" href="{{ route('hifz.ui.index') }}">حفظ <span>Hifz backups</span></a>
+        <a class="brand" href="{{ route('backkeep.ui.index') }}"><span>Backkeep</span></a>
         <nav>
-            <a href="{{ route('hifz.ui.index') }}" class="{{ request()->routeIs('hifz.ui.index') ? 'on' : '' }}">Backups</a>
-            <a href="{{ route('hifz.ui.health') }}" class="{{ request()->routeIs('hifz.ui.health*') ? 'on' : '' }}">Health</a>
-            <a href="{{ route('hifz.ui.protected') }}" class="{{ request()->routeIs('hifz.ui.protected*') ? 'on' : '' }}">Protected copies</a>
-            <a href="{{ route('hifz.ui.settings') }}" class="{{ request()->routeIs('hifz.ui.settings*') ? 'on' : '' }}">Settings</a>
+            <a href="{{ route('backkeep.ui.index') }}" class="{{ request()->routeIs('backkeep.ui.index') ? 'on' : '' }}">Backups</a>
+            <a href="{{ route('backkeep.ui.health') }}" class="{{ request()->routeIs('backkeep.ui.health*') ? 'on' : '' }}">Health</a>
+            <a href="{{ route('backkeep.ui.protected') }}" class="{{ request()->routeIs('backkeep.ui.protected*') ? 'on' : '' }}">Protected copies</a>
+            <a href="{{ route('backkeep.ui.settings') }}" class="{{ request()->routeIs('backkeep.ui.settings*') ? 'on' : '' }}">Settings</a>
         </nav>
     </div>
 </header>
 <main class="wrap">
-    @if (session('hifz_status'))
-        <div class="flash ok">{{ session('hifz_status') }}</div>
+    @if (session('backkeep_status'))
+        <div class="flash ok">{{ session('backkeep_status') }}</div>
     @endif
-    @if (session('hifz_error'))
-        <div class="flash bad">{{ session('hifz_error') }}</div>
+    @if (session('backkeep_error'))
+        <div class="flash bad">{{ session('backkeep_error') }}</div>
     @endif
 
     @yield('content')

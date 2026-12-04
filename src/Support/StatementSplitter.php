@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Support;
+namespace Backkeep\Support;
 
 /**
  * Splits a SQL dump into single statements.

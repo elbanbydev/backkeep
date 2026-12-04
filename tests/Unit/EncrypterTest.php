@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use Hifz\Exceptions\HifzException;
-use Hifz\Support\Encrypter;
+use Backkeep\Exceptions\BackkeepException;
+use Backkeep\Support\Encrypter;
 
 it('round trips a file', function (): void {
-    $source = tempnam(sys_get_temp_dir(), 'hifz-plain-');
-    $encrypted = tempnam(sys_get_temp_dir(), 'hifz-enc-');
-    $decrypted = tempnam(sys_get_temp_dir(), 'hifz-dec-');
+    $source = tempnam(sys_get_temp_dir(), 'backkeep-plain-');
+    $encrypted = tempnam(sys_get_temp_dir(), 'backkeep-enc-');
+    $decrypted = tempnam(sys_get_temp_dir(), 'backkeep-dec-');
 
     file_put_contents((string) $source, str_repeat('backup data ', 5000));
 
@@ -28,9 +28,9 @@ it('round trips a file', function (): void {
 });
 
 it('refuses a file that was edited', function (): void {
-    $source = tempnam(sys_get_temp_dir(), 'hifz-plain-');
-    $encrypted = tempnam(sys_get_temp_dir(), 'hifz-enc-');
-    $decrypted = tempnam(sys_get_temp_dir(), 'hifz-dec-');
+    $source = tempnam(sys_get_temp_dir(), 'backkeep-plain-');
+    $encrypted = tempnam(sys_get_temp_dir(), 'backkeep-enc-');
+    $decrypted = tempnam(sys_get_temp_dir(), 'backkeep-dec-');
 
     file_put_contents((string) $source, 'the real backup');
 
@@ -42,7 +42,7 @@ it('refuses a file that was edited', function (): void {
     file_put_contents((string) $encrypted, $bytes);
 
     expect(fn () => $encrypter->decrypt((string) $encrypted, (string) $decrypted))
-        ->toThrow(HifzException::class);
+        ->toThrow(BackkeepException::class);
 
     @unlink((string) $source);
     @unlink((string) $encrypted);
@@ -50,5 +50,5 @@ it('refuses a file that was edited', function (): void {
 });
 
 it('refuses an empty key', function (): void {
-    expect(fn () => new Encrypter(' '))->toThrow(HifzException::class);
+    expect(fn () => new Encrypter(' '))->toThrow(BackkeepException::class);
 });

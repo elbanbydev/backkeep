@@ -10,9 +10,9 @@ Approved on 4 Dec 2026, and now part of `main`:
 
 | Branch | What it adds |
 | --- | --- |
-| `feature/health-monitoring` | `hifz:doctor` (is it still running?) and Slack/Discord/Telegram webhooks, so a backup that silently stopped is noticed |
-| `feature/integrity-verification` | SHA-256 of every backup, `hifz:verify`, and a restore that refuses a file that changed |
-| `feature/cloud-destinations` | Any number of named disks (S3, R2, B2, a NAS), tried in the order you list, with per-destination retries and `hifz:destinations` to prove each one works |
+| `feature/health-monitoring` | `backkeep:doctor` (is it still running?) and Slack/Discord/Telegram webhooks, so a backup that silently stopped is noticed |
+| `feature/integrity-verification` | SHA-256 of every backup, `backkeep:verify`, and a restore that refuses a file that changed |
+| `feature/cloud-destinations` | Any number of named disks (S3, R2, B2, a NAS), tried in the order you list, with per-destination retries and `backkeep:destinations` to prove each one works |
 
 Their history is still on the branch and in the merge commits, and each one's
 `docs/branches/<name>.md` is on `main` too.

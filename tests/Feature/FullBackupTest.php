@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Hifz\Enums\BackupStatus;
-use Hifz\Facades\Hifz;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Facades\Backkeep;
 use Illuminate\Support\Facades\Schema;
 
 it('puts the database dump and the files in one archive', function (): void {
@@ -12,13 +12,13 @@ it('puts the database dump and the files in one archive', function (): void {
         $table->string('name');
     });
 
-    $directory = sys_get_temp_dir().'/hifz-full-'.bin2hex(random_bytes(6));
+    $directory = sys_get_temp_dir().'/backkeep-full-'.bin2hex(random_bytes(6));
     mkdir($directory, 0775, true);
     file_put_contents($directory.'/document.txt', 'a document');
 
-    config()->set('hifz.files.include', [$directory]);
+    config()->set('backkeep.files.include', [$directory]);
 
-    $backup = Hifz::run('full');
+    $backup = Backkeep::run('full');
 
     expect($backup->status)->toBe(BackupStatus::Completed);
 

@@ -2,36 +2,36 @@
 
 declare(strict_types=1);
 
-namespace Hifz;
+namespace Backkeep;
 
-use Hifz\Archives\ZipArchiver;
-use Hifz\Console\CleanCommand;
-use Hifz\Console\DeleteCommand;
-use Hifz\Console\DestinationsCommand;
-use Hifz\Console\DoctorCommand;
-use Hifz\Console\ListCommand;
-use Hifz\Console\NotifyTestCommand;
-use Hifz\Console\ProtectedCommand;
-use Hifz\Console\RecoverCommand;
-use Hifz\Console\RestoreCommand;
-use Hifz\Console\RunCommand;
-use Hifz\Console\StatsCommand;
-use Hifz\Console\TestCommand;
-use Hifz\Console\UnlockCommand;
-use Hifz\Console\VerifyCommand;
-use Hifz\Contracts\Archiver;
-use Hifz\Support\PathResolver;
-use Hifz\Ui\SettingsStore;
+use Backkeep\Archives\ZipArchiver;
+use Backkeep\Console\CleanCommand;
+use Backkeep\Console\DeleteCommand;
+use Backkeep\Console\DestinationsCommand;
+use Backkeep\Console\DoctorCommand;
+use Backkeep\Console\ListCommand;
+use Backkeep\Console\NotifyTestCommand;
+use Backkeep\Console\ProtectedCommand;
+use Backkeep\Console\RecoverCommand;
+use Backkeep\Console\RestoreCommand;
+use Backkeep\Console\RunCommand;
+use Backkeep\Console\StatsCommand;
+use Backkeep\Console\TestCommand;
+use Backkeep\Console\UnlockCommand;
+use Backkeep\Console\VerifyCommand;
+use Backkeep\Contracts\Archiver;
+use Backkeep\Support\PathResolver;
+use Backkeep\Ui\SettingsStore;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
-final class HifzServiceProvider extends ServiceProvider
+final class BackkeepServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__.'/../config/hifz.php', 'hifz');
+        $this->mergeConfigFrom(__DIR__.'/../config/backkeep.php', 'backkeep');
 
         // Settings saved from the UI sit on top of the config file, so the file
         // stays the source of truth and a saved value is an override.
@@ -44,27 +44,27 @@ final class HifzServiceProvider extends ServiceProvider
 
         $this->app->singleton(Archiver::class, ZipArchiver::class);
         $this->app->singleton(BackupRunner::class);
-        $this->app->singleton(HifzManager::class);
-        $this->app->alias(HifzManager::class, 'hifz');
+        $this->app->singleton(BackkeepManager::class);
+        $this->app->alias(BackkeepManager::class, 'backkeep');
     }
 
     public function boot(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
-        $this->loadViewsFrom(__DIR__.'/../resources/views', 'hifz');
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'backkeep');
 
         if ($this->app->runningInConsole()) {
             $this->publishes([
-                __DIR__.'/../config/hifz.php' => config_path('hifz.php'),
-            ], 'hifz-config');
+                __DIR__.'/../config/backkeep.php' => config_path('backkeep.php'),
+            ], 'backkeep-config');
 
             $this->publishes([
                 __DIR__.'/../database/migrations' => database_path('migrations'),
-            ], 'hifz-migrations');
+            ], 'backkeep-migrations');
 
             $this->publishes([
-                __DIR__.'/../resources/views' => resource_path('views/vendor/hifz'),
-            ], 'hifz-views');
+                __DIR__.'/../resources/views' => resource_path('views/vendor/backkeep'),
+            ], 'backkeep-views');
 
             $this->commands([
                 RunCommand::class,
@@ -91,41 +91,41 @@ final class HifzServiceProvider extends ServiceProvider
 
     private function registerRoutes(): void
     {
-        if (! (bool) config('hifz.download.enabled', false)) {
+        if (! (bool) config('backkeep.download.enabled', false)) {
             return;
         }
 
-        $middleware = config('hifz.download.middleware', ['web', 'signed']);
-        $prefix = (string) config('hifz.download.prefix', 'hifz');
+        $middleware = config('backkeep.download.middleware', ['web', 'signed']);
+        $prefix = (string) config('backkeep.download.prefix', 'backkeep');
 
         Route::middleware(is_array($middleware) ? $middleware : ['web', 'signed'])
             ->prefix($prefix)
-            ->group(__DIR__.'/../routes/hifz.php');
+            ->group(__DIR__.'/../routes/backkeep.php');
     }
 
     private function registerUi(): void
     {
-        if (! (bool) config('hifz.ui.enabled', false)) {
+        if (! (bool) config('backkeep.ui.enabled', false)) {
             return;
         }
 
-        $middleware = config('hifz.ui.middleware', ['web', 'auth']);
-        $prefix = (string) config('hifz.ui.prefix', 'hifz');
+        $middleware = config('backkeep.ui.middleware', ['web', 'auth']);
+        $prefix = (string) config('backkeep.ui.prefix', 'backkeep');
 
         Route::middleware(is_array($middleware) ? $middleware : ['web', 'auth'])
             ->prefix($prefix)
-            ->group(__DIR__.'/../routes/hifz-ui.php');
+            ->group(__DIR__.'/../routes/backkeep-ui.php');
     }
 
     private function registerSchedule(): void
     {
-        if (! (bool) config('hifz.schedule.enabled', false)) {
+        if (! (bool) config('backkeep.schedule.enabled', false)) {
             return;
         }
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
-            $type = (string) config('hifz.schedule.type', 'full');
-            $environment = config('hifz.schedule.environment');
+            $type = (string) config('backkeep.schedule.type', 'full');
+            $environment = config('backkeep.schedule.environment');
 
             $arguments = [$type];
 
@@ -133,12 +133,12 @@ final class HifzServiceProvider extends ServiceProvider
                 $arguments['--environment'] = trim($environment);
             }
 
-            $event = $schedule->command('hifz:run', $arguments);
+            $event = $schedule->command('backkeep:run', $arguments);
 
-            $hour = (int) config('hifz.schedule.hour', 22);
-            $minute = (int) config('hifz.schedule.minute', 15);
+            $hour = (int) config('backkeep.schedule.hour', 22);
+            $minute = (int) config('backkeep.schedule.minute', 15);
             $time = sprintf('%02d:%02d', $hour, $minute);
-            $frequency = (string) config('hifz.schedule.frequency', 'daily');
+            $frequency = (string) config('backkeep.schedule.frequency', 'daily');
 
             match ($frequency) {
                 'weekly' => $event->weeklyOn(0, $time),

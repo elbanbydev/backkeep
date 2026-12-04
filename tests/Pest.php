@@ -1,9 +1,9 @@
 <?php
 
 declare(strict_types=1);
-use Hifz\Tests\Security\SecurityTestCase;
-use Hifz\Tests\TestCase;
-use Hifz\Tests\UiTestCase;
+use Backkeep\Tests\Security\SecurityTestCase;
+use Backkeep\Tests\TestCase;
+use Backkeep\Tests\UiTestCase;
 
 uses(TestCase::class)->in('Feature');
 uses(UiTestCase::class)->in('Ui');

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Data;
+namespace Backkeep\Data;
 
-use Hifz\Enums\RestoreType;
+use Backkeep\Enums\RestoreType;
 
 final class RestoreResult
 {

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Hifz\Enums\BackupStatus;
-use Hifz\Exceptions\RestoreFailedException;
-use Hifz\Facades\Hifz;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Exceptions\RestoreFailedException;
+use Backkeep\Facades\Backkeep;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -16,14 +16,14 @@ it('restores the database it backed up', function (): void {
 
     DB::table('invoices')->insert(['number' => 'INV-1']);
 
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     expect($backup->status)->toBe(BackupStatus::Completed);
 
     DB::table('invoices')->insert(['number' => 'INV-2']);
     expect(DB::table('invoices')->count())->toBe(2);
 
-    $result = Hifz::restore($backup->getKey(), 'database', true);
+    $result = Backkeep::restore($backup->getKey(), 'database', true);
 
     DB::purge('testing');
 
@@ -34,8 +34,8 @@ it('restores the database it backed up', function (): void {
 });
 
 it('refuses to restore without an explicit confirmation', function (): void {
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
-    expect(fn () => Hifz::restore($backup->getKey(), 'database', false))
+    expect(fn () => Backkeep::restore($backup->getKey(), 'database', false))
         ->toThrow(RestoreFailedException::class);
 });

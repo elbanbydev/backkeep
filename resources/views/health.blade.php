@@ -1,6 +1,6 @@
-@extends('hifz::layout')
+@extends('backkeep::layout')
 
-@section('title', 'Health · Hifz')
+@section('title', 'Health · Backkeep')
 
 
 @section('content')
@@ -48,7 +48,7 @@
             Writes a tiny probe file to every enabled destination, reads its size back and deletes it.
             It never touches a real backup.
         </p>
-        <form method="post" action="{{ route('hifz.ui.health.probe') }}">
+        <form method="post" action="{{ route('backkeep.ui.health.probe') }}">
             @csrf
             <button class="btn primary" type="submit">Test every destination</button>
         </form>

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Support;
+namespace Backkeep\Support;
 
 use Illuminate\Contracts\Config\Repository;
 
@@ -12,7 +12,7 @@ use Illuminate\Contracts\Config\Repository;
  *
  * The process that restores can die in ways no finally block survives: a
  * killed worker, a restart, a fatal error, a deploy in the middle. When that
- * happens the marker is still there, so `php artisan hifz:recover` can say
+ * happens the marker is still there, so `php artisan backkeep:recover` can say
  * what was being restored, whether the application was taken offline, and
  * which pre-restore backup to go back to.
  */
@@ -22,13 +22,13 @@ final class RestoreState
 
     public function path(): string
     {
-        $configured = $this->config->get('hifz.restore.state_path');
+        $configured = $this->config->get('backkeep.restore.state_path');
 
         if (is_string($configured) && trim($configured) !== '') {
             return $configured;
         }
 
-        return storage_path('app/hifz/restore-in-progress.json');
+        return storage_path('app/backkeep/restore-in-progress.json');
     }
 
     /**

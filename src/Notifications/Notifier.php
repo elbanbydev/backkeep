@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Notifications;
+namespace Backkeep\Notifications;
 
-use Hifz\Models\Backup;
+use Backkeep\Models\Backup;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Support\Facades\URL;
@@ -27,12 +27,12 @@ final class Notifier
     {
         $this->webhooks->completed($backup);
 
-        if (! $this->enabled() || ! (bool) $this->config->get('hifz.notifications.mail.on_success', true)) {
+        if (! $this->enabled() || ! (bool) $this->config->get('backkeep.notifications.mail.on_success', true)) {
             return;
         }
 
         $lines = [
-            'Hifz finished a backup.',
+            'Backkeep finished a backup.',
             '',
             'Name: '.$backup->name,
             'Type: '.$backup->type->value,
@@ -47,7 +47,7 @@ final class Notifier
             $lines[] = 'Warning: '.$backup->error;
         }
 
-        if ((bool) $this->config->get('hifz.notifications.mail.include_download_links', true)) {
+        if ((bool) $this->config->get('backkeep.notifications.mail.include_download_links', true)) {
             $links = $this->links($backup);
 
             if ($links !== []) {
@@ -59,19 +59,19 @@ final class Notifier
             }
         }
 
-        $this->send('Hifz: backup '.$backup->name.' succeeded', implode("\n", $lines));
+        $this->send('Backkeep: backup '.$backup->name.' succeeded', implode("\n", $lines));
     }
 
     public function failed(Backup $backup): void
     {
         $this->webhooks->failed($backup);
 
-        if (! $this->enabled() || ! (bool) $this->config->get('hifz.notifications.mail.on_failure', true)) {
+        if (! $this->enabled() || ! (bool) $this->config->get('backkeep.notifications.mail.on_failure', true)) {
             return;
         }
 
         $lines = [
-            'Hifz could not finish a backup.',
+            'Backkeep could not finish a backup.',
             '',
             'Name: '.$backup->name,
             'Type: '.$backup->type->value,
@@ -79,7 +79,7 @@ final class Notifier
             'Error: '.($backup->error ?? 'no error message was recorded'),
         ];
 
-        $this->send('Hifz: backup '.$backup->name.' failed', implode("\n", $lines));
+        $this->send('Backkeep: backup '.$backup->name.' failed', implode("\n", $lines));
     }
 
     /**
@@ -94,8 +94,8 @@ final class Notifier
         }
 
         $this->send(
-            'Hifz: test notification',
-            "This is a test notification from Hifz.\n\nIf you can read it, backup notifications will reach you.",
+            'Backkeep: test notification',
+            "This is a test notification from Backkeep.\n\nIf you can read it, backup notifications will reach you.",
             $to,
         );
 
@@ -104,7 +104,7 @@ final class Notifier
 
     private function enabled(): bool
     {
-        return (bool) $this->config->get('hifz.notifications.mail.enabled', false)
+        return (bool) $this->config->get('backkeep.notifications.mail.enabled', false)
             && $this->recipients() !== [];
     }
 
@@ -113,7 +113,7 @@ final class Notifier
      */
     private function recipients(): array
     {
-        $configured = $this->config->get('hifz.notifications.mail.to', []);
+        $configured = $this->config->get('backkeep.notifications.mail.to', []);
         $recipients = [];
 
         if (is_string($configured)) {
@@ -138,14 +138,14 @@ final class Notifier
     {
         $links = [];
 
-        if (! (bool) $this->config->get('hifz.download.enabled', false)) {
+        if (! (bool) $this->config->get('backkeep.download.enabled', false)) {
             return $links;
         }
 
         try {
             $links[] = URL::temporarySignedRoute(
-                'hifz.download',
-                now()->addMinutes((int) $this->config->get('hifz.download.ttl', 4320)),
+                'backkeep.download',
+                now()->addMinutes((int) $this->config->get('backkeep.download.ttl', 4320)),
                 ['backup' => $backup->getKey()],
             );
         } catch (\Throwable) {

@@ -1,6 +1,6 @@
-@extends('hifz::layout')
+@extends('backkeep::layout')
 
-@section('title', $backup->name . ' · Hifz')
+@section('title', $backup->name . ' · Backkeep')
 
 @php
     $size = function (?int $bytes): string {
@@ -17,7 +17,7 @@
 @endphp
 
 @section('content')
-    <p class="sub"><a href="{{ route('hifz.ui.index') }}">&larr; All backups</a></p>
+    <p class="sub"><a href="{{ route('backkeep.ui.index') }}">&larr; All backups</a></p>
     <h1>{{ $backup->name }}</h1>
     <p class="sub">
         <span class="badge {{ $backup->status->value }}">{{ $backup->status->value }}</span>
@@ -53,7 +53,7 @@
     <div class="panel">
         <div class="row-actions">
             @if ($backup->isCompleted() && $backup->path !== null)
-                <a class="btn" href="{{ route('hifz.ui.download', $backup->getKey()) }}">Download</a>
+                <a class="btn" href="{{ route('backkeep.ui.download', $backup->getKey()) }}">Download</a>
             @endif
 
             @if ($backup->isCompleted())
@@ -66,7 +66,7 @@
                                 This replaces live data with what is inside this backup. It cannot be undone
                                 from here, so take a fresh backup first if the current data matters.
                             </p>
-                            <form method="post" action="{{ route('hifz.ui.restore', $backup->getKey()) }}">
+                            <form method="post" action="{{ route('backkeep.ui.restore', $backup->getKey()) }}">
                                 @csrf
                                 <div>
                                     <label for="restore-type">What to restore</label>
@@ -82,7 +82,7 @@
                                     <div class="hint">Exactly <code>{{ $backup->name }}</code></div>
                                 </div>
                                 <div class="modal-actions">
-                                    <a class="btn" href="{{ route('hifz.ui.show', $backup->getKey()) }}">Cancel</a>
+                                    <a class="btn" href="{{ route('backkeep.ui.show', $backup->getKey()) }}">Cancel</a>
                                     <button class="btn danger" type="submit">Restore now</button>
                                 </div>
                             </form>
@@ -97,11 +97,11 @@
                     <div class="modal-card">
                         <h3>Delete {{ $backup->name }}</h3>
                         <p>The row and every stored copy of the file are removed. This cannot be undone.</p>
-                        <form method="post" action="{{ route('hifz.ui.destroy', $backup->getKey()) }}">
+                        <form method="post" action="{{ route('backkeep.ui.destroy', $backup->getKey()) }}">
                             @csrf
                             @method('DELETE')
                             <div class="modal-actions">
-                                <a class="btn" href="{{ route('hifz.ui.show', $backup->getKey()) }}">Cancel</a>
+                                <a class="btn" href="{{ route('backkeep.ui.show', $backup->getKey()) }}">Cancel</a>
                                 <button class="btn danger" type="submit">Delete it</button>
                             </div>
                         </form>

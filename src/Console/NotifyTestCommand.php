@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Console;
+namespace Backkeep\Console;
 
-use Hifz\Notifications\Notifier;
-use Hifz\Notifications\WebhookNotifier;
+use Backkeep\Notifications\Notifier;
+use Backkeep\Notifications\WebhookNotifier;
 use Illuminate\Console\Command;
 
 final class NotifyTestCommand extends Command
 {
-    protected $signature = 'hifz:notify-test
+    protected $signature = 'backkeep:notify-test
         {--to=* : Send to these addresses instead of the configured ones}';
 
     protected $description = 'Send a test notification so you know the mail settings work.';
@@ -30,7 +30,7 @@ final class NotifyTestCommand extends Command
 
         $failed = false;
         $mailSent = $notifier->test($recipients);
-        $results = $webhooks->send('Hifz: test notification. If you can read this, backup alerts will reach you.');
+        $results = $webhooks->send('Backkeep: test notification. If you can read this, backup alerts will reach you.');
 
         if ($mailSent) {
             $this->info('Test mail sent.');
@@ -42,7 +42,7 @@ final class NotifyTestCommand extends Command
         }
 
         if (! $mailSent && $results === []) {
-            $this->error('Nothing to test: configure hifz.notifications.mail.to (or pass --to), or a webhook under hifz.monitoring.webhooks.');
+            $this->error('Nothing to test: configure backkeep.notifications.mail.to (or pass --to), or a webhook under backkeep.monitoring.webhooks.');
 
             return self::FAILURE;
         }

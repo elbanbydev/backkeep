@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Support;
+namespace Backkeep\Support;
 
-use Hifz\Contracts\Archiver;
-use Hifz\Database\DumperFactory;
-use Hifz\Exceptions\RestoreFailedException;
+use Backkeep\Contracts\Archiver;
+use Backkeep\Database\DumperFactory;
+use Backkeep\Exceptions\RestoreFailedException;
 use Illuminate\Contracts\Config\Repository;
 
 /**
@@ -16,7 +16,7 @@ use Illuminate\Contracts\Config\Repository;
  * It is a full backup on its own: the database dump and every configured file
  * in one archive, written straight into the protected directory rather than
  * into a destination. That is deliberate. Destinations are what retention,
- * hifz:clean and a restore delete from; a protected copy has to survive all
+ * backkeep:clean and a restore delete from; a protected copy has to survive all
  * three, so it lives outside them, with a sidecar file that describes it.
  *
  * Deleting one is a person's decision, never the package's.
@@ -32,13 +32,13 @@ final class ProtectedCopy
 
     public function directory(): string
     {
-        $configured = $this->config->get('hifz.restore.safety_path');
+        $configured = $this->config->get('backkeep.restore.safety_path');
 
         if (is_string($configured) && trim($configured) !== '') {
             return rtrim(trim($configured), '/');
         }
 
-        return rtrim(storage_path('hifz-protected'), '/');
+        return rtrim(storage_path('backkeep-protected'), '/');
     }
 
     /**
@@ -53,7 +53,7 @@ final class ProtectedCopy
 
         if (! is_dir($directory) && ! @mkdir($directory, 0750, true) && ! is_dir($directory)) {
             throw new RestoreFailedException(sprintf(
-                'Could not create the protected directory [%s]. Point hifz.restore.safety_path somewhere writable.',
+                'Could not create the protected directory [%s]. Point backkeep.restore.safety_path somewhere writable.',
                 $directory,
             ));
         }
@@ -63,7 +63,7 @@ final class ProtectedCopy
         }
 
         $name = $this->freeName($directory);
-        $workDirectory = rtrim(sys_get_temp_dir(), '/').'/hifz-protected-'.bin2hex(random_bytes(6));
+        $workDirectory = rtrim(sys_get_temp_dir(), '/').'/backkeep-protected-'.bin2hex(random_bytes(6));
 
         if (! @mkdir($workDirectory, 0700, true) && ! is_dir($workDirectory)) {
             throw new RestoreFailedException('Could not create a working directory for the protected copy.');
@@ -81,7 +81,7 @@ final class ProtectedCopy
                 $sources,
                 $target,
                 $this->exclude(),
-                (bool) $this->config->get('hifz.files.follow_links', false),
+                (bool) $this->config->get('backkeep.files.follow_links', false),
             );
 
             $size = filesize($target);
@@ -211,7 +211,7 @@ final class ProtectedCopy
 
     private function freeName(string $directory): string
     {
-        $base = 'hifz-protected_'.date('Y-m-d_H-i-s');
+        $base = 'backkeep-protected_'.date('Y-m-d_H-i-s');
         $name = $base;
         $counter = 2;
 
@@ -257,7 +257,7 @@ final class ProtectedCopy
      */
     private function filePaths(): array
     {
-        $configured = $this->config->get('hifz.files.include', []);
+        $configured = $this->config->get('backkeep.files.include', []);
         $paths = [];
 
         if (is_string($configured)) {
@@ -280,7 +280,7 @@ final class ProtectedCopy
      */
     private function exclude(): array
     {
-        $configured = $this->config->get('hifz.files.exclude', []);
+        $configured = $this->config->get('backkeep.files.exclude', []);
         $exclude = [];
 
         if (is_array($configured)) {

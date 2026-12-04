@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Console;
+namespace Backkeep\Console;
 
-use Hifz\HifzManager;
-use Hifz\Support\OperationLock;
-use Hifz\Support\ProtectedCopy;
-use Hifz\Support\RestoreState;
+use Backkeep\BackkeepManager;
+use Backkeep\Support\OperationLock;
+use Backkeep\Support\ProtectedCopy;
+use Backkeep\Support\RestoreState;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 
@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Artisan;
  */
 final class RecoverCommand extends Command
 {
-    protected $signature = 'hifz:recover
+    protected $signature = 'backkeep:recover
         {--lift : Bring the application back up and clear the restore marker}
         {--restore-safety : Put the state back from the protected copy taken before the restore}
         {--copy= : Roll back to this kept protected copy by name, even when no restore failed}
@@ -34,7 +34,7 @@ final class RecoverCommand extends Command
     protected $description = 'Inspect and clean up after a restore that did not finish.';
 
     public function handle(
-        HifzManager $hifz,
+        BackkeepManager $backkeep,
         RestoreState $state,
         OperationLock $lock,
         ProtectedCopy $protected,
@@ -45,7 +45,7 @@ final class RecoverCommand extends Command
 
         if ((bool) $this->option('restore-safety') && is_string($copy) && $copy !== '') {
             if ($protected->find($copy) === null) {
-                $this->error(sprintf('There is no protected copy called [%s]. See: php artisan hifz:protected list', $copy));
+                $this->error(sprintf('There is no protected copy called [%s]. See: php artisan backkeep:protected list', $copy));
 
                 return self::FAILURE;
             }
@@ -56,11 +56,11 @@ final class RecoverCommand extends Command
                 return self::FAILURE;
             }
 
-            return $this->rollback($hifz, $protected, $copy, 'full');
+            return $this->rollback($backkeep, $protected, $copy, 'full');
         }
 
         if ((bool) $this->option('restore-safety')) {
-            $status = $this->restoreProtected($hifz, $protected, $marker);
+            $status = $this->restoreProtected($backkeep, $protected, $marker);
 
             // One command is the point: once the state is back, the site is
             // too. A failed recovery leaves everything as it was, marker and
@@ -96,7 +96,7 @@ final class RecoverCommand extends Command
     /**
      * @param  array<string, mixed>|null  $marker
      */
-    private function restoreProtected(HifzManager $hifz, ProtectedCopy $protected, ?array $marker): int
+    private function restoreProtected(BackkeepManager $backkeep, ProtectedCopy $protected, ?array $marker): int
     {
         if ($marker === null || ! isset($marker['protected_name'])) {
             $this->error('No protected copy is recorded, so there is nothing to go back to.');
@@ -115,13 +115,13 @@ final class RecoverCommand extends Command
             return self::FAILURE;
         }
 
-        return $this->rollback($hifz, $protected, $name, (string) ($marker['type'] ?? 'full'));
+        return $this->rollback($backkeep, $protected, $name, (string) ($marker['type'] ?? 'full'));
     }
 
-    private function rollback(HifzManager $hifz, ProtectedCopy $protected, string $name, string $type): int
+    private function rollback(BackkeepManager $backkeep, ProtectedCopy $protected, string $name, string $type): int
     {
         try {
-            $outcome = $hifz->rollbackToProtected(
+            $outcome = $backkeep->rollbackToProtected(
                 $name,
                 $type,
                 fn (int $attempt, string $message) => $this->warn(sprintf('Attempt %d failed: %s', $attempt, $message)),
@@ -158,7 +158,7 @@ final class RecoverCommand extends Command
             $this->line('Restore marker: none, so the last restore finished or none ever ran.');
 
             if (app()->isDownForMaintenance()) {
-                $this->warn('The application is offline but no Hifz restore is running. If that is not on purpose, run: php artisan up');
+                $this->warn('The application is offline but no Backkeep restore is running. If that is not on purpose, run: php artisan up');
             }
 
             return self::SUCCESS;
@@ -178,14 +178,14 @@ final class RecoverCommand extends Command
         if (($marker['protected_name'] ?? null) !== null) {
             $this->line('  protected copy: '.((string) $marker['protected_name']).' at '.((string) ($marker['protected_path'] ?? '?')));
         } else {
-            $this->line('  protected copy: none (hifz.restore.safety_backup was off)');
+            $this->line('  protected copy: none (backkeep.restore.safety_backup was off)');
         }
 
         $this->newLine();
         $this->line('What you can do:');
-        $this->line('  php artisan hifz:recover --lift                       put the application back up');
-        $this->line('  php artisan hifz:recover --restore-safety --force     put the state back from the protected copy');
-        $this->line('  php artisan hifz:protected list                       see the copies and their sizes');
+        $this->line('  php artisan backkeep:recover --lift                       put the application back up');
+        $this->line('  php artisan backkeep:recover --restore-safety --force     put the state back from the protected copy');
+        $this->line('  php artisan backkeep:protected list                       see the copies and their sizes');
 
         return self::SUCCESS;
     }

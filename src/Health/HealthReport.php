@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Health;
+namespace Backkeep\Health;
 
 /**
  * What a monitoring check found, in a shape a command can print and an

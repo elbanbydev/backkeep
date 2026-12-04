@@ -1,6 +1,6 @@
 # Branch: health monitoring
 
-**What it adds.** `hifz:doctor`, which answers the question a backup system
+**What it adds.** `backkeep:doctor`, which answers the question a backup system
 never answers by itself: *is it still running?* Plus webhook notifications for
 Slack, Discord and Telegram.
 
@@ -10,11 +10,11 @@ Almost every "we lost the data" story has the same shape: the backups stopped
 weeks ago and nobody noticed, because a backup that is not running produces no
 errors. It is silent. Mail on failure only helps if someone reads mail.
 
-## `hifz:doctor`
+## `backkeep:doctor`
 
 ```bash
-php artisan hifz:doctor
-php artisan hifz:doctor --json
+php artisan backkeep:doctor
+php artisan backkeep:doctor --json
 ```
 
 | Check | Fails when |
@@ -34,7 +34,7 @@ and alert on `ok: false`.
 ```php
 'monitoring' => [
     'webhooks' => [
-        ['driver' => 'slack', 'url' => env('HIFZ_SLACK_WEBHOOK')],
+        ['driver' => 'slack', 'url' => env('BACKKEEP_SLACK_WEBHOOK')],
         ['driver' => 'telegram', 'url' => 'https://api.telegram.org/bot.../sendMessage', 'chat_id' => '123'],
     ],
 ],

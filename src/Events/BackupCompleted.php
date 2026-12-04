@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Events;
+namespace Backkeep\Events;
 
-use Hifz\Models\Backup;
+use Backkeep\Models\Backup;
 
 final class BackupCompleted
 {

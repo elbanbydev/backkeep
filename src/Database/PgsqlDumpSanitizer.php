@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Database;
+namespace Backkeep\Database;
 
 /**
  * Removes session settings a dump sets but the target server does not know.
@@ -74,7 +74,7 @@ final class PgsqlDumpSanitizer
             return null;
         }
 
-        $copy = tempnam(sys_get_temp_dir(), 'hifz-pg-restore-');
+        $copy = tempnam(sys_get_temp_dir(), 'backkeep-pg-restore-');
 
         if ($copy === false) {
             fclose($handle);

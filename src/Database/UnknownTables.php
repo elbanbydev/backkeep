@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Database;
+namespace Backkeep\Database;
 
 use Illuminate\Database\Connection;
 
@@ -11,7 +11,7 @@ use Illuminate\Database\Connection;
  *
  * A restore replaces the tables a dump holds and leaves every other table
  * alone, so a table created after the backup survives. With
- * hifz.restore.drop_unknown_tables on, those are dropped so the database ends
+ * backkeep.restore.drop_unknown_tables on, those are dropped so the database ends
  * up as it was. Only MySQL and MariaDB: a SQLite restore replaces the whole
  * file already, and PostgreSQL dumps are applied by psql.
  */

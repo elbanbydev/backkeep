@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Hifz\Enums\BackupStatus;
-use Hifz\Enums\BackupType;
-use Hifz\Facades\Hifz;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Enums\BackupType;
+use Backkeep\Facades\Backkeep;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -16,7 +16,7 @@ it('takes a database backup and stores the file', function (): void {
 
     DB::table('notes')->insert(['body' => 'first note']);
 
-    $backup = Hifz::run(BackupType::Database, 'staging');
+    $backup = Backkeep::run(BackupType::Database, 'staging');
 
     expect($backup->status)->toBe(BackupStatus::Completed)
         ->and($backup->environment)->toBe('staging')
@@ -38,9 +38,9 @@ it('takes a database backup and stores the file', function (): void {
 });
 
 it('writes a plain sql file when compression is off', function (): void {
-    config()->set('hifz.archive.compression', false);
+    config()->set('backkeep.archive.compression', false);
 
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     expect($backup->status)->toBe(BackupStatus::Completed)
         ->and(str_ends_with((string) $backup->path, '.sql'))->toBeTrue();
@@ -54,9 +54,9 @@ it('records a failure instead of throwing when the database is unreachable', fun
         'database' => '/nonexistent/folder/db.sqlite',
         'prefix' => '',
     ]);
-    config()->set('hifz.database.connection', 'broken');
+    config()->set('backkeep.database.connection', 'broken');
 
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     expect($backup->status)->toBe(BackupStatus::Failed)
         ->and($backup->error)->not->toBeNull();

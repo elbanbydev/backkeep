@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Tests;
+namespace Backkeep\Tests;
 
 use Illuminate\Foundation\Application;
 
@@ -21,18 +21,18 @@ abstract class UiTestCase extends TestCase
     {
         parent::defineEnvironment($app);
 
-        $this->settingsFile = sys_get_temp_dir().'/hifz-settings-'.bin2hex(random_bytes(6)).'.json';
+        $this->settingsFile = sys_get_temp_dir().'/backkeep-settings-'.bin2hex(random_bytes(6)).'.json';
 
         // Sessions and the web middleware group need a key the package has no
         // business shipping one for.
         $app['config']->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
         $app['config']->set('app.cipher', 'AES-256-CBC');
 
-        $app['config']->set('hifz.ui.enabled', true);
-        $app['config']->set('hifz.ui.middleware', ['web']);
-        $app['config']->set('hifz.ui.prefix', 'hifz');
-        $app['config']->set('hifz.ui.per_page', 5);
-        $app['config']->set('hifz.ui.settings_path', $this->settingsFile);
+        $app['config']->set('backkeep.ui.enabled', true);
+        $app['config']->set('backkeep.ui.middleware', ['web']);
+        $app['config']->set('backkeep.ui.prefix', 'backkeep');
+        $app['config']->set('backkeep.ui.per_page', 5);
+        $app['config']->set('backkeep.ui.settings_path', $this->settingsFile);
     }
 
     protected function tearDown(): void

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Data;
+namespace Backkeep\Data;
 
 /**
  * The result of the self-test: what the server can and cannot do.

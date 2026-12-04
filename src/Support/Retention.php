@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Support;
+namespace Backkeep\Support;
 
-use Hifz\Enums\BackupStatus;
-use Hifz\Models\Backup;
+use Backkeep\Enums\BackupStatus;
+use Backkeep\Models\Backup;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -25,13 +25,13 @@ final class Retention
      */
     public function stale(): Collection
     {
-        $max = (int) $this->config->get('hifz.retention.max_count', 3);
+        $max = (int) $this->config->get('backkeep.retention.max_count', 3);
 
         if ($max < 1) {
             return new Collection;
         }
 
-        $keepFailed = (bool) $this->config->get('hifz.retention.keep_failed', true);
+        $keepFailed = (bool) $this->config->get('backkeep.retention.keep_failed', true);
 
         $query = Backup::query()
             ->where('status', BackupStatus::Completed->value)

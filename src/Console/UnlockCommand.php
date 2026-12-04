@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Console;
+namespace Backkeep\Console;
 
-use Hifz\Support\OperationLock;
+use Backkeep\Support\OperationLock;
 use Illuminate\Console\Command;
 
 /**
@@ -17,7 +17,7 @@ use Illuminate\Console\Command;
  */
 final class UnlockCommand extends Command
 {
-    protected $signature = 'hifz:unlock';
+    protected $signature = 'backkeep:unlock';
 
     protected $description = 'Drop the backup/restore lock a dead process left behind.';
 

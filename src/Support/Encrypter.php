@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Support;
+namespace Backkeep\Support;
 
-use Hifz\Exceptions\HifzException;
+use Backkeep\Exceptions\BackkeepException;
 
 /**
  * Optional at-rest encryption for a finished backup file.
@@ -15,11 +15,11 @@ use Hifz\Exceptions\HifzException;
  * decrypting to garbage. The key is any string from your configuration: it is
  * hashed into a 32 byte key here.
  *
- * Format: "HIFZ1" | base(8) | repeated [ length(4) | nonce(12) | cipher | tag(16) ]
+ * Format: "BACKKEEP1" | base(8) | repeated [ length(4) | nonce(12) | cipher | tag(16) ]
  */
 final class Encrypter
 {
-    public const MAGIC = 'HIFZ1';
+    public const MAGIC = 'BACKKEEP1';
 
     private const CHUNK = 1048576;
 
@@ -30,12 +30,12 @@ final class Encrypter
     public function __construct(string $key)
     {
         if (trim($key) === '') {
-            throw new HifzException(
-                'Encryption is enabled but hifz.archive.encryption.key is empty. Set HIFZ_ENCRYPTION_KEY.',
+            throw new BackkeepException(
+                'Encryption is enabled but backkeep.archive.encryption.key is empty. Set BACKKEEP_ENCRYPTION_KEY.',
             );
         }
 
-        $this->key = hash('sha256', 'hifz-encryption:'.$key, true);
+        $this->key = hash('sha256', 'backkeep-encryption:'.$key, true);
     }
 
     public function isEncrypted(string $path): bool
@@ -60,14 +60,14 @@ final class Encrypter
     {
         $in = @fopen($source, 'rb');
         if ($in === false) {
-            throw new HifzException(sprintf('Could not open [%s] to encrypt it.', $source));
+            throw new BackkeepException(sprintf('Could not open [%s] to encrypt it.', $source));
         }
 
         $out = @fopen($target, 'wb');
         if ($out === false) {
             fclose($in);
 
-            throw new HifzException(sprintf('Could not create [%s] for the encrypted backup.', $target));
+            throw new BackkeepException(sprintf('Could not create [%s] for the encrypted backup.', $target));
         }
 
         $base = random_bytes(8);
@@ -80,7 +80,7 @@ final class Encrypter
                 $chunk = fread($in, self::CHUNK);
 
                 if ($chunk === false) {
-                    throw new HifzException(sprintf('Could not read [%s] while encrypting.', $source));
+                    throw new BackkeepException(sprintf('Could not read [%s] while encrypting.', $source));
                 }
 
                 if ($chunk === '') {
@@ -102,7 +102,7 @@ final class Encrypter
                 );
 
                 if ($cipher === false || strlen($tag) !== self::TAG_LENGTH) {
-                    throw new HifzException('Encryption failed for a chunk of the backup.');
+                    throw new BackkeepException('Encryption failed for a chunk of the backup.');
                 }
 
                 fwrite($out, pack('N', strlen($cipher)).$nonce.$cipher.$tag);
@@ -118,21 +118,21 @@ final class Encrypter
     {
         $in = @fopen($source, 'rb');
         if ($in === false) {
-            throw new HifzException(sprintf('Could not open the encrypted backup [%s].', $source));
+            throw new BackkeepException(sprintf('Could not open the encrypted backup [%s].', $source));
         }
 
         $out = @fopen($target, 'wb');
         if ($out === false) {
             fclose($in);
 
-            throw new HifzException(sprintf('Could not create [%s] while decrypting.', $target));
+            throw new BackkeepException(sprintf('Could not create [%s] while decrypting.', $target));
         }
 
         try {
             $header = $this->readExact($in, strlen(self::MAGIC));
 
             if ($header !== self::MAGIC) {
-                throw new HifzException(sprintf('[%s] is not a Hifz encrypted backup.', $source));
+                throw new BackkeepException(sprintf('[%s] is not a Backkeep encrypted backup.', $source));
             }
 
             $base = $this->readExact($in, 8);
@@ -146,7 +146,7 @@ final class Encrypter
                 }
 
                 if (strlen($lengthBytes) !== 4) {
-                    throw new HifzException('The encrypted backup is truncated.');
+                    throw new BackkeepException('The encrypted backup is truncated.');
                 }
 
                 $length = unpack('N', $lengthBytes);
@@ -157,7 +157,7 @@ final class Encrypter
                 $tag = $this->readExact($in, self::TAG_LENGTH);
 
                 if ($nonce !== $base.pack('N', $index)) {
-                    throw new HifzException('The encrypted backup is out of order or was edited.');
+                    throw new BackkeepException('The encrypted backup is out of order or was edited.');
                 }
 
                 $plain = openssl_decrypt(
@@ -170,7 +170,7 @@ final class Encrypter
                 );
 
                 if ($plain === false) {
-                    throw new HifzException(
+                    throw new BackkeepException(
                         'This backup could not be decrypted: wrong key, or the file was changed.',
                     );
                 }
@@ -201,7 +201,7 @@ final class Encrypter
             $read = fread($handle, $remaining);
 
             if ($read === false || $read === '') {
-                throw new HifzException('The encrypted backup is truncated.');
+                throw new BackkeepException('The encrypted backup is truncated.');
             }
 
             $buffer .= $read;

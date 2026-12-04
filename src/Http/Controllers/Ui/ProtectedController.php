@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Http\Controllers\Ui;
+namespace Backkeep\Http\Controllers\Ui;
 
-use Hifz\HifzManager;
-use Hifz\Support\ProtectedCopy;
+use Backkeep\BackkeepManager;
+use Backkeep\Support\ProtectedCopy;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +20,7 @@ final class ProtectedController
 {
     public function __construct(
         private readonly ProtectedCopy $protected,
-        private readonly HifzManager $hifz,
+        private readonly BackkeepManager $backkeep,
     ) {}
 
     public function index(Request $request): View
@@ -28,7 +28,7 @@ final class ProtectedController
         $highlight = $request->query('copy');
 
         /** @var view-string $view */
-        $view = 'hifz::protected';
+        $view = 'backkeep::protected';
 
         return ViewFactory::make($view, [
             'copies' => $this->protected->all(),
@@ -42,22 +42,22 @@ final class ProtectedController
         $data = $request->validate(['confirm' => ['required', 'string']]);
 
         if ($this->protected->find($copy) === null) {
-            return back()->with('hifz_error', sprintf('There is no protected copy called %s.', $copy));
+            return back()->with('backkeep_error', sprintf('There is no protected copy called %s.', $copy));
         }
 
         if (trim($data['confirm']) !== $copy) {
-            return back()->with('hifz_error', sprintf('Type the copy name exactly (%s) to roll back.', $copy));
+            return back()->with('backkeep_error', sprintf('Type the copy name exactly (%s) to roll back.', $copy));
         }
 
         try {
-            $outcome = $this->hifz->rollbackToProtected($copy);
+            $outcome = $this->backkeep->rollbackToProtected($copy);
         } catch (\Throwable $exception) {
-            return back()->with('hifz_error', $exception->getMessage());
+            return back()->with('backkeep_error', $exception->getMessage());
         }
 
         return redirect()
-            ->route('hifz.ui.protected')
-            ->with('hifz_status', sprintf(
+            ->route('backkeep.ui.protected')
+            ->with('backkeep_status', sprintf(
                 'Rolled back to %s on attempt %d (%d statement(s), %d file(s)). The protected copy itself is untouched.',
                 $copy,
                 $outcome['attempts'],
@@ -71,19 +71,19 @@ final class ProtectedController
         $data = $request->validate(['confirm' => ['required', 'string']]);
 
         if ($this->protected->find($copy) === null) {
-            return back()->with('hifz_error', sprintf('There is no protected copy called %s.', $copy));
+            return back()->with('backkeep_error', sprintf('There is no protected copy called %s.', $copy));
         }
 
         if (trim($data['confirm']) !== $copy) {
-            return back()->with('hifz_error', sprintf('Type the copy name exactly (%s) to delete it.', $copy));
+            return back()->with('backkeep_error', sprintf('Type the copy name exactly (%s) to delete it.', $copy));
         }
 
         if (! $this->protected->delete($copy)) {
-            return back()->with('hifz_error', sprintf('Could not delete %s. Check the permissions on %s.', $copy, $this->protected->directory()));
+            return back()->with('backkeep_error', sprintf('Could not delete %s. Check the permissions on %s.', $copy, $this->protected->directory()));
         }
 
         return redirect()
-            ->route('hifz.ui.protected')
-            ->with('hifz_status', sprintf('Deleted %s. The state it held can no longer be restored.', $copy));
+            ->route('backkeep.ui.protected')
+            ->with('backkeep_status', sprintf('Deleted %s. The state it held can no longer be restored.', $copy));
     }
 }

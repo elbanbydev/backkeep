@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Archives;
+namespace Backkeep\Archives;
 
-use Hifz\Contracts\Archiver;
-use Hifz\Exceptions\BackupFailedException;
-use Hifz\Support\PathResolver;
+use Backkeep\Contracts\Archiver;
+use Backkeep\Exceptions\BackupFailedException;
+use Backkeep\Support\PathResolver;
 
 /**
  * Zip archives through PHP's own zip extension, which every shared host has.

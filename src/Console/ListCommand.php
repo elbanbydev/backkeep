@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Console;
+namespace Backkeep\Console;
 
-use Hifz\HifzManager;
+use Backkeep\BackkeepManager;
 use Illuminate\Console\Command;
 
 final class ListCommand extends Command
 {
-    protected $signature = 'hifz:list
+    protected $signature = 'backkeep:list
         {--type= : database, files or full}
         {--status= : pending, processing, completed or failed}
         {--environment= : Only backups tagged with this environment}
         {--limit=20 : How many rows to show}';
 
-    protected $description = 'List the backups Hifz has taken.';
+    protected $description = 'List the backups Backkeep has taken.';
 
-    public function handle(HifzManager $hifz): int
+    public function handle(BackkeepManager $backkeep): int
     {
         $filters = [
             'type' => $this->stringOption('type'),
@@ -25,7 +25,7 @@ final class ListCommand extends Command
             'environment' => $this->stringOption('environment'),
         ];
 
-        $backups = $hifz->backups($filters, (int) $this->option('limit'));
+        $backups = $backkeep->backups($filters, (int) $this->option('limit'));
 
         if ($backups->isEmpty()) {
             $this->info('No backups match.');

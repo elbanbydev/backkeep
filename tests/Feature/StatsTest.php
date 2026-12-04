@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use Hifz\Facades\Hifz;
+use Backkeep\Facades\Backkeep;
 
 it('counts backups, sizes and durations', function (): void {
-    Hifz::run('database');
-    Hifz::run('database');
+    Backkeep::run('database');
+    Backkeep::run('database');
 
-    $stats = Hifz::stats();
+    $stats = Backkeep::stats();
 
     expect($stats->total)->toBe(2)
         ->and($stats->completed)->toBe(2)

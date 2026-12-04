@@ -1,11 +1,50 @@
 # Changelog
 
+## 0.6.0 - 2026-12-04
+
+**Hifz is now Backkeep.** Nothing else changed: same behaviour, same options.
+Entries below this one were written under the old name and use the new one
+where they name a command or a setting.
+
+What breaks for anyone on `elbanbydev/hifz` 0.5.x or older, and what to do:
+
+- **Composer name.** `elbanbydev/hifz` becomes `elbanbydev/backkeep`. Run
+  `composer remove elbanbydev/hifz && composer require elbanbydev/backkeep`.
+- **Namespace and facade.** `Hifz\...` becomes `Backkeep\...`; the facade
+  `Hifz` becomes `Backkeep`; `HifzException` becomes `BackkeepException`.
+- **Config file.** `config/hifz.php` becomes `config/backkeep.php`, and every
+  key moves from `hifz.*` to `backkeep.*`. Re-publish the config and carry your
+  values over.
+- **Environment variables.** Every `HIFZ_*` becomes `BACKKEEP_*`
+  (for example `HIFZ_ENCRYPTION_KEY` becomes `BACKKEEP_ENCRYPTION_KEY`).
+  Rename them in `.env` **before** the first run: an encrypted backup cannot be
+  decrypted if the key variable is not read.
+- **Artisan commands.** `hifz:*` becomes `backkeep:*`. Update cron entries and
+  scripts.
+- **Database tables.** `hifz_backups` and `hifz_backup_logs` become
+  `backkeep_backups` and `backkeep_backup_logs`. Rename them before running
+  `php artisan migrate`, otherwise new empty tables are created and the old
+  history is left behind:
+  `RENAME TABLE hifz_backups TO backkeep_backups, hifz_backup_logs TO backkeep_backup_logs;`
+  (MySQL/MariaDB; use `ALTER TABLE ... RENAME TO ...` on PostgreSQL and SQLite).
+  Also mark the three old migrations as run or delete their rows from
+  `migrations`.
+- **Routes and views.** Route names `hifz.*` become `backkeep.*`; the default
+  UI prefix and published view or migration tags change the same way.
+- **Stored files.** Backups already written keep their file names. The default
+  protected-copy folder `storage/hifz-protected` becomes
+  `storage/backkeep-protected`; move the old folder or point
+  `backkeep.restore.safety_path` at it, so existing protected copies are still
+  found. The UI settings file is renamed likewise.
+- The GitHub repository moves to `elbanbydev/backkeep`; the old address
+  redirects.
+
 ## 0.5.0 - 2026-12-04
 
 - **Laravel 10, 11, 12 and 13 are supported again.** The package works for
   whatever version a project runs. PHP 8.1 is now enough (Laravel 10's floor).
   CI runs the suite on every one of the four. Laravel 10 and 11 are past their
-  security support: that is the framework's status, not Hifz's, and Composer
+  security support: that is the framework's status, not Backkeep's, and Composer
   needs `audit.block-insecure` off to install them.
 - `guzzlehttp/guzzle` is now a real requirement. Laravel 10 only suggests it, so
   webhook alerts failed there without it.
@@ -14,7 +53,7 @@
 
 - **Laravel 11 is no longer supported.** It is past its security support and
   every one of its releases carries advisories that Composer refuses to
-  install without an override. Hifz now requires Laravel 12 or 13, and the CI
+  install without an override. Backkeep now requires Laravel 12 or 13, and the CI
   matrix no longer spends a job proving compatibility with a framework nobody
   should be running.
 
@@ -58,7 +97,7 @@ and then fixed, not by reading the code.
   such a view in the catalogue and only complains when something selects from
   it, so the dump wrote it out and the restore stopped on it: one broken view
   made the whole backup unusable.
-- **`hifz:unlock`** drops the lock a process that died is still holding, so a
+- **`backkeep:unlock`** drops the lock a process that died is still holding, so a
   machine that lost power does not block every backup for an hour.
 - Tests: the UI is tested the way an outsider meets it (every page and action
   against a guest, signed download links that are tampered with, expired or
@@ -85,23 +124,23 @@ Tested against real servers rather than mocks, which found the bugs below.
   folder as a path prefix, instead of a doubled path.
 - **A backup that reached some destinations but not all is no longer silent.**
   It is `completed` with an error note naming the missing destinations, shown by
-  `hifz:run`, in the alert, in the webhook message and in the UI, and
-  `hifz:doctor` gains "Last backup reached every destination".
+  `backkeep:run`, in the alert, in the webhook message and in the UI, and
+  `backkeep:doctor` gains "Last backup reached every destination".
 - **Restore and verify use every destination.** The artifact is pulled from the
-  recorded destination and falls back to the others; `hifz:verify` checks every
+  recorded destination and falls back to the others; `backkeep:verify` checks every
   copy and prints a `Destination` column.
 - **Delete does not lose the record of a backup that still has a copy.**
-  `Hifz::delete()` throws and keeps the row when a destination refuses the
-  delete; `hifz:delete {id} --forget` drops it anyway, and the UI shows the
+  `Backkeep::delete()` throws and keeps the row when a destination refuses the
+  delete; `backkeep:delete {id} --forget` drops it anyway, and the UI shows the
   error instead of a success.
-- **Webhooks are configurable without editing code.** `HIFZ_WEBHOOK_URL`,
-  `HIFZ_WEBHOOK_DRIVER` and `HIFZ_WEBHOOK_CHAT_ID`; `hifz:notify-test` tests the
+- **Webhooks are configurable without editing code.** `BACKKEEP_WEBHOOK_URL`,
+  `BACKKEEP_WEBHOOK_DRIVER` and `BACKKEEP_WEBHOOK_CHAT_ID`; `backkeep:notify-test` tests the
   webhooks as well as mail; Discord messages are cut at 1,900 characters and
   Telegram at 4,000; a failure is logged with the webhook URL scrubbed.
 - The README was rewritten: install, every config option with its env var,
   destinations, safe restore, recovery, verify, doctor, webhooks, the UI, what
   was tested on real servers, and what is not tested.
-- Real-database tests (`tests/Integration`) run when `HIFZ_IT_DRIVER` is set,
+- Real-database tests (`tests/Integration`) run when `BACKKEEP_IT_DRIVER` is set,
   and CI now starts MySQL 8.4, MariaDB 10.11 and PostgreSQL 16 and restores a
   live database on each.
 - The config comment, the UI hints and the docs now say that the dump and
@@ -109,33 +148,33 @@ Tested against real servers rather than mocks, which found the bugs below.
 
 ## 0.3.1 - 2026-12-04
 
-- New Health page in the admin UI: the monitoring and setup checks (what `hifz:doctor` runs) on every visit, plus a button that writes a probe file to every enabled destination, reads it back and deletes it, with a clear ok or FAILED row for each. `hifz:destinations` now shares the same code.
+- New Health page in the admin UI: the monitoring and setup checks (what `backkeep:doctor` runs) on every visit, plus a button that writes a probe file to every enabled destination, reads it back and deletes it, with a clear ok or FAILED row for each. `backkeep:destinations` now shares the same code.
 
 ## 0.3.0 - 2026-12-04
 
-- Every option in `config/hifz.php` can now be seen and changed in the admin UI, apart from secrets (FTP login, encryption key, webhook URLs, named disks) and values fixed at boot (routes, middleware, table names), which stay in config and show read only. New Restore tab (including `drop_unknown_tables`) and an Advanced tab for rarely needed options (queue, lock, binaries, timeouts, temp path). Destinations are editable. Defaults are unchanged.
+- Every option in `config/backkeep.php` can now be seen and changed in the admin UI, apart from secrets (FTP login, encryption key, webhook URLs, named disks) and values fixed at boot (routes, middleware, table names), which stay in config and show read only. New Restore tab (including `drop_unknown_tables`) and an Advanced tab for rarely needed options (queue, lock, binaries, timeouts, temp path). Destinations are editable. Defaults are unchanged.
 - Saved values are validated (ranges, allowed words, include paths must exist, encryption needs a key in config). Saving one tab no longer drops values saved on another.
 
 ## 0.2.1 - 2026-12-04
 
-- `hifz.restore.drop_unknown_tables` (off by default, MySQL/MariaDB): a restore or rollback can also drop tables created after the backup, so the database ends up exactly as it was. `--dry-run` lists them.
+- `backkeep.restore.drop_unknown_tables` (off by default, MySQL/MariaDB): a restore or rollback can also drop tables created after the backup, so the database ends up exactly as it was. `--dry-run` lists them.
 
 - Database dumps leave out `sessions`, `cache` and `cache_locks` by default (MySQL/MariaDB), so a restore no longer signs everyone out. Existing published configs keep their own `exclude_tables`.
 
 ## 0.2.0 - 2026-12-04
 
 - Safe restore: before any restore, a full protected copy of the live state
-  (files and database) is taken into `hifz.restore.safety_path`, outside every
-  destination, so retention, `hifz:clean` and restore never touch it. If the
+  (files and database) is taken into `backkeep.restore.safety_path`, outside every
+  destination, so retention, `backkeep:clean` and restore never touch it. If the
   copy cannot be taken, the restore does not start. A restore runs behind the
-  maintenance lock and leaves a marker if the process dies. `hifz:recover
+  maintenance lock and leaves a marker if the process dies. `backkeep:recover
   --restore-safety --force` restores from a throwaway working copy, retries
-  from a fresh copy, and brings the site back up. `hifz:protected` lists and
+  from a fresh copy, and brings the site back up. `backkeep:protected` lists and
   deletes copies; nothing deletes one automatically.
 - The web UI has a Protected copies page: keep, roll back or delete, each
   behind a typed confirmation. The UI middleware now defaults to
   `['web', 'auth']`.
-- A database restore no longer wipes Hifz's own backup list, and no longer
+- A database restore no longer wipes Backkeep's own backup list, and no longer
   brings back a held lock when the cache store is the database.
 - Laravel 13 support.
 
@@ -144,14 +183,14 @@ Tested against real servers rather than mocks, which found the bugs below.
   delete, download, taking a backup from the page, and a settings page in six
   tabs whose saved values live in a JSON file over the config rather than
   rewriting your .env.
-- Health monitoring: `hifz:doctor` reports whether backups are still running,
+- Health monitoring: `backkeep:doctor` reports whether backups are still running,
   the last one's age and the state of every destination; optional Slack,
   Discord and Telegram webhooks announce a completed or failed backup.
 - Integrity verification: every backup records a SHA-256 of its artifact,
-  `hifz:verify` checks it on demand, and a restore refuses an artifact whose
+  `backkeep:verify` checks it on demand, and a restore refuses an artifact whose
   hash no longer matches.
 - Cloud destinations: any number of named filesystem disks, tried in the
-  configured order, with per-destination retries, and `hifz:destinations` to
+  configured order, with per-destination retries, and `backkeep:destinations` to
   prove each one can be written to.
 
 ## 0.1.0 - 2026-12-04
@@ -176,5 +215,5 @@ First release, experimental.
 - Restore for the database, the files, or both, behind an explicit
   confirmation.
 - Per-backup operation log, statistics, and a system self-test.
-- Artisan commands: `hifz:run`, `hifz:list`, `hifz:stats`, `hifz:restore`,
-  `hifz:delete`, `hifz:clean`, `hifz:test`, `hifz:notify-test`.
+- Artisan commands: `backkeep:run`, `backkeep:list`, `backkeep:stats`, `backkeep:restore`,
+  `backkeep:delete`, `backkeep:clean`, `backkeep:test`, `backkeep:notify-test`.

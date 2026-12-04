@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Support;
+namespace Backkeep\Support;
 
-use Hifz\Enums\BackupType;
+use Backkeep\Enums\BackupType;
 
 /**
  * Names a backup the way the run will store it:

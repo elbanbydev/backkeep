@@ -1,6 +1,6 @@
 {
-    "name": "elbanbydev/hifz",
-    "description": "Hifz (\u062d\u0641\u0638) - Laravel backups you can restore: database and files, several destinations (local, FTP, S3 and any Flysystem disk), checksum verification, a safe restore with a protected copy and recovery, health checks and mail or webhook alerts, retention, encryption, scheduling and an optional admin UI.",
+    "name": "elbanbydev/backkeep",
+    "description": "Backkeep (\u062d\u0641\u0638) - Laravel backups you can restore: database and files, several destinations (local, FTP, S3 and any Flysystem disk), checksum verification, a safe restore with a protected copy and recovery, health checks and mail or webhook alerts, retention, encryption, scheduling and an optional admin UI.",
     "keywords": [
         "laravel",
         "backup",
@@ -13,7 +13,7 @@
         "ftp",
         "s3",
         "disaster-recovery",
-        "hifz",
+        "backkeep",
         "php",
         "egypt",
         "arabic"
@@ -39,21 +39,21 @@
     },
     "autoload": {
         "psr-4": {
-            "Hifz\\": "src/"
+            "Backkeep\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Hifz\\Tests\\": "tests/"
+            "Backkeep\\Tests\\": "tests/"
         }
     },
     "extra": {
         "laravel": {
             "providers": [
-                "Hifz\\HifzServiceProvider"
+                "Backkeep\\BackkeepServiceProvider"
             ],
             "aliases": {
-                "Hifz": "Hifz\\Facades\\Hifz"
+                "Backkeep": "Backkeep\\Facades\\Backkeep"
             }
         }
     },

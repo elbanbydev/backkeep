@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $table = (string) config('hifz.tables.backups', 'hifz_backups');
+        $table = (string) config('backkeep.tables.backups', 'backkeep_backups');
 
         Schema::table($table, function (Blueprint $blueprint): void {
             $blueprint->string('checksum', 64)->nullable()->after('size');
@@ -19,7 +19,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        $table = (string) config('hifz.tables.backups', 'hifz_backups');
+        $table = (string) config('backkeep.tables.backups', 'backkeep_backups');
 
         Schema::table($table, function (Blueprint $blueprint): void {
             $blueprint->dropColumn('checksum');

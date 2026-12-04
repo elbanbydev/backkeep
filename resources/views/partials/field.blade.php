@@ -20,7 +20,7 @@
         <input type="number" id="{{ $id }}" name="{{ $name }}" value="{{ $value }}" min="0">
     @elseif ($type === 'select')
         <select id="{{ $id }}" name="{{ $name }}">
-            @foreach (\Hifz\Ui\SettingsStore::CHOICES[$key] ?? [] as $choice)
+            @foreach (\Backkeep\Ui\SettingsStore::CHOICES[$key] ?? [] as $choice)
                 <option value="{{ $choice }}" @selected($value === $choice)>{{ $choice }}</option>
             @endforeach
         </select>

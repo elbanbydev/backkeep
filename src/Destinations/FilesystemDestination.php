@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Destinations;
+namespace Backkeep\Destinations;
 
-use Hifz\Contracts\Destination;
-use Hifz\Exceptions\DestinationException;
+use Backkeep\Contracts\Destination;
+use Backkeep\Exceptions\DestinationException;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemManager;
 

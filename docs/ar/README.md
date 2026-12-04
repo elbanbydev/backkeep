@@ -1,4 +1,4 @@
-# حفظ (Hifz)
+# Backkeep
 
 بكدج نسخ احتياطي للارافيل: قاعدة البيانات، الملفات، أو الاتنين مع بعض، مع
 نسخة تانية أوتوماتيك، ومدة احتفاظ، وتشفير، وجدولة، واستعادة بتتأكد منك الأول.
@@ -13,11 +13,11 @@
 ## جديد
 
 - **استعادة آمنة:** قبل أي استعادة بيتاخد نسخة محمية كاملة من الحالي، برة كل
-  الوجهات. لو فشلت الاستعادة: `php artisan hifz:recover`.
-- **تحقق:** `hifz:verify` بيقرا كل نسخة على كل وجهة ويقارن الـ checksum.
-- **صحة وتنبيهات:** `hifz:doctor`، صفحة Health في الـ UI، وmail وwebhooks
+  الوجهات. لو فشلت الاستعادة: `php artisan backkeep:recover`.
+- **تحقق:** `backkeep:verify` بيقرا كل نسخة على كل وجهة ويقارن الـ checksum.
+- **صحة وتنبيهات:** `backkeep:doctor`، صفحة Health في الـ UI، وmail وwebhooks
   (Slack وDiscord وTelegram) لما نسخة تفشل أو وجهة تقع.
-- **واجهة إدارة اختيارية:** `HIFZ_UI_ENABLED=true`، وكل الإعدادات ظاهرة وقابلة
+- **واجهة إدارة اختيارية:** `BACKKEEP_UI_ENABLED=true`، وكل الإعدادات ظاهرة وقابلة
   للتعديل ما عدا الأسرار.
 
 ## بيتحل إيه
@@ -41,23 +41,23 @@
 ## التركيب
 
 ```bash
-composer require elbanbydev/hifz
-php artisan vendor:publish --tag=hifz-config
-php artisan vendor:publish --tag=hifz-migrations
+composer require elbanbydev/backkeep
+php artisan vendor:publish --tag=backkeep-config
+php artisan vendor:publish --tag=backkeep-migrations
 php artisan migrate
-php artisan hifz:test
+php artisan backkeep:test
 ```
 
 ## الاستخدام
 
 ```bash
-php artisan hifz:run              # شامل
-php artisan hifz:run database
-php artisan hifz:run files --environment=staging
-php artisan hifz:list
-php artisan hifz:stats
-php artisan hifz:restore 12 --type=full --force
-php artisan hifz:clean --dry-run
+php artisan backkeep:run              # شامل
+php artisan backkeep:run database
+php artisan backkeep:run files --environment=staging
+php artisan backkeep:list
+php artisan backkeep:stats
+php artisan backkeep:restore 12 --type=full --force
+php artisan backkeep:clean --dry-run
 ```
 
 ## ملاحظات أمانة

@@ -13,13 +13,13 @@ Thanks for looking. A few things keep this package easy to trust:
 
 ## Adding a destination
 
-Implement `Hifz\Contracts\Destination`, add it to
-`Hifz\Destinations\DestinationResolver`, cover it with a test, and document
+Implement `Backkeep\Contracts\Destination`, add it to
+`Backkeep\Destinations\DestinationResolver`, cover it with a test, and document
 what happens when it is unreachable: a destination that fails must never take
 the backup down with it while another one accepted the file.
 
 ## Adding a database driver
 
-Implement `Hifz\Contracts\DatabaseDumper`. A dumper that cannot produce a dump
+Implement `Backkeep\Contracts\DatabaseDumper`. A dumper that cannot produce a dump
 it can also restore is worse than no dumper, so the restore path is part of
 the same change.

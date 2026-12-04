@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Console;
+namespace Backkeep\Console;
 
-use Hifz\Destinations\DestinationProbe;
-use Hifz\Exceptions\HifzException;
+use Backkeep\Destinations\DestinationProbe;
+use Backkeep\Exceptions\BackkeepException;
 use Illuminate\Console\Command;
 
 /**
@@ -17,7 +17,7 @@ use Illuminate\Console\Command;
  */
 final class DestinationsCommand extends Command
 {
-    protected $signature = 'hifz:destinations {--keep : Leave the probe files in place}';
+    protected $signature = 'backkeep:destinations {--keep : Leave the probe files in place}';
 
     protected $description = 'Check every configured destination can store and remove a file.';
 
@@ -25,7 +25,7 @@ final class DestinationsCommand extends Command
     {
         try {
             $results = $probe->run((bool) $this->option('keep'));
-        } catch (HifzException $exception) {
+        } catch (BackkeepException $exception) {
             $this->error($exception->getMessage());
 
             return self::FAILURE;

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use Hifz\Notifications\WebhookNotifier;
+use Backkeep\Notifications\WebhookNotifier;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 it('sends the payload each service expects', function (): void {
     Http::fake();
-    config()->set('hifz.monitoring.webhooks', [
+    config()->set('backkeep.monitoring.webhooks', [
         ['driver' => 'slack', 'url' => 'https://hooks.example/slack'],
         ['driver' => 'discord', 'url' => 'https://hooks.example/discord'],
         ['driver' => 'telegram', 'url' => 'https://hooks.example/telegram', 'chat_id' => '42'],
@@ -23,7 +23,7 @@ it('sends the payload each service expects', function (): void {
 
 it('cuts a long message to what Discord and Telegram accept', function (): void {
     Http::fake();
-    config()->set('hifz.monitoring.webhooks', [
+    config()->set('backkeep.monitoring.webhooks', [
         ['driver' => 'discord', 'url' => 'https://hooks.example/discord'],
         ['driver' => 'telegram', 'url' => 'https://hooks.example/telegram', 'chat_id' => '1'],
     ]);
@@ -36,7 +36,7 @@ it('cuts a long message to what Discord and Telegram accept', function (): void 
 
 it('reports a webhook that answers with an error, and keeps the URL out of the result', function (): void {
     Http::fake(['https://hooks.example/bad' => Http::response('no', 400)]);
-    config()->set('hifz.monitoring.webhooks', [['driver' => 'slack', 'url' => 'https://hooks.example/bad']]);
+    config()->set('backkeep.monitoring.webhooks', [['driver' => 'slack', 'url' => 'https://hooks.example/bad']]);
 
     $results = app(WebhookNotifier::class)->send('x');
 
@@ -45,7 +45,7 @@ it('reports a webhook that answers with an error, and keeps the URL out of the r
 
 it('does not leak the webhook URL when it cannot be reached', function (): void {
     Http::fake(fn () => throw new RuntimeException('cURL error for https://hooks.example/secret-token'));
-    config()->set('hifz.monitoring.webhooks', [['driver' => 'slack', 'url' => 'https://hooks.example/secret-token']]);
+    config()->set('backkeep.monitoring.webhooks', [['driver' => 'slack', 'url' => 'https://hooks.example/secret-token']]);
 
     $results = app(WebhookNotifier::class)->send('x');
 

@@ -1,6 +1,6 @@
-@extends('hifz::layout')
+@extends('backkeep::layout')
 
-@section('title', 'Backups · Hifz')
+@section('title', 'Backups · Backkeep')
 
 @php
     $size = function (int $bytes): string {
@@ -14,7 +14,7 @@
 
 @section('content')
     <h1>Backups</h1>
-    <p class="sub">Every run Hifz has taken, newest first.</p>
+    <p class="sub">Every run Backkeep has taken, newest first.</p>
 
     <div class="cards">
         <div class="card">
@@ -46,7 +46,7 @@
     </div>
 
     <div class="panel">
-        <form class="filters" method="get" action="{{ route('hifz.ui.index') }}">
+        <form class="filters" method="get" action="{{ route('backkeep.ui.index') }}">
             <div class="field">
                 <label for="q">Name</label>
                 <input type="search" id="q" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="database_backup_…">
@@ -88,7 +88,7 @@
             </div>
             <div class="row-actions">
                 <button class="btn primary" type="submit">Filter</button>
-                <a class="btn" href="{{ route('hifz.ui.index') }}">Clear</a>
+                <a class="btn" href="{{ route('backkeep.ui.index') }}">Clear</a>
             </div>
         </form>
     </div>
@@ -102,7 +102,7 @@
                     <div class="modal-card">
                         <h3>Take a backup now</h3>
                         <p>It runs in this request, so a large database or a big folder takes a while.</p>
-                        <form method="post" action="{{ route('hifz.ui.run') }}">
+                        <form method="post" action="{{ route('backkeep.ui.run') }}">
                             @csrf
                             <div class="grid2">
                                 <div>
@@ -117,13 +117,13 @@
                                     <label for="run-environment">Environment</label>
                                     <select id="run-environment" name="environment">
                                         @foreach ($environments as $environment)
-                                            <option value="{{ $environment }}" @selected($environment === config('hifz.environment'))>{{ $environment }}</option>
+                                            <option value="{{ $environment }}" @selected($environment === config('backkeep.environment'))>{{ $environment }}</option>
                                         @endforeach
                                     </select>
                                 </div>
                             </div>
                             <div class="modal-actions">
-                                <a class="btn" href="{{ route('hifz.ui.index') }}">Cancel</a>
+                                <a class="btn" href="{{ route('backkeep.ui.index') }}">Cancel</a>
                                 <button class="btn primary" type="submit">Start</button>
                             </div>
                         </form>
@@ -150,7 +150,7 @@
                 <tbody>
                 @foreach ($backups as $backup)
                     <tr>
-                        <td><a href="{{ route('hifz.ui.show', $backup->getKey()) }}">{{ $backup->name }}</a></td>
+                        <td><a href="{{ route('backkeep.ui.show', $backup->getKey()) }}">{{ $backup->name }}</a></td>
                         <td>{{ $backup->type->value }}</td>
                         <td><span class="badge {{ $backup->status->value }}">{{ $backup->status->value }}</span></td>
                         <td>{{ $backup->environment ?? '-' }}</td>
@@ -158,9 +158,9 @@
                         <td title="{{ $backup->created_at }}">{{ $backup->created_at?->diffForHumans() }}</td>
                         <td>
                             <div class="row-actions">
-                                <a class="btn small" href="{{ route('hifz.ui.show', $backup->getKey()) }}">Open</a>
+                                <a class="btn small" href="{{ route('backkeep.ui.show', $backup->getKey()) }}">Open</a>
                                 @if ($backup->isCompleted() && $backup->path !== null)
-                                    <a class="btn small" href="{{ route('hifz.ui.download', $backup->getKey()) }}">Download</a>
+                                    <a class="btn small" href="{{ route('backkeep.ui.download', $backup->getKey()) }}">Download</a>
                                 @endif
                             </div>
                         </td>
@@ -169,7 +169,7 @@
                 </tbody>
             </table>
 
-            {{ $backups->links('hifz::partials.pagination') }}
+            {{ $backups->links('backkeep::partials.pagination') }}
         @endif
     </div>
 @endsection

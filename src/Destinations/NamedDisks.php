@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Destinations;
+namespace Backkeep\Destinations;
 
-use Hifz\Contracts\Destination;
-use Hifz\Exceptions\DestinationException;
+use Backkeep\Contracts\Destination;
+use Backkeep\Exceptions\DestinationException;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Filesystem\FilesystemManager;
 
@@ -30,7 +30,7 @@ final class NamedDisks
      */
     public function all(): array
     {
-        $configured = $this->config->get('hifz.destinations.disks', []);
+        $configured = $this->config->get('backkeep.destinations.disks', []);
 
         if (! is_array($configured)) {
             return [];
@@ -59,7 +59,7 @@ final class NamedDisks
             $destination = new FilesystemDestination(
                 $this->filesystems,
                 trim($disk),
-                (string) ($settings['path'] ?? 'hifz'),
+                (string) ($settings['path'] ?? 'backkeep'),
                 $name,
                 (int) ($settings['temporary_url_minutes'] ?? 0),
             );

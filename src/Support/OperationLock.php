@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Support;
+namespace Backkeep\Support;
 
-use Hifz\Exceptions\HifzException;
+use Backkeep\Exceptions\BackkeepException;
 use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Cache\Lock;
@@ -19,7 +19,7 @@ use Illuminate\Contracts\Cache\LockProvider;
  */
 final class OperationLock
 {
-    private const KEY = 'hifz:operation';
+    private const KEY = 'backkeep:operation';
 
     private ?Lock $lock = null;
 
@@ -31,8 +31,8 @@ final class OperationLock
         $concrete = $store instanceof CacheRepository ? $store->getStore() : $store;
 
         if (! $concrete instanceof LockProvider) {
-            throw new HifzException(sprintf(
-                'The [%s] cache store cannot take a lock, so Hifz cannot guarantee one backup at a time. Use redis, memcached, database, dynamodb or file.',
+            throw new BackkeepException(sprintf(
+                'The [%s] cache store cannot take a lock, so Backkeep cannot guarantee one backup at a time. Use redis, memcached, database, dynamodb or file.',
                 (string) $this->cache->getDefaultDriver(),
             ));
         }
@@ -40,8 +40,8 @@ final class OperationLock
         $lock = $concrete->lock(self::KEY, $seconds);
 
         if (! $lock->get()) {
-            throw new HifzException(
-                'Another Hifz backup or restore is already running. Wait for it to finish.',
+            throw new BackkeepException(
+                'Another Backkeep backup or restore is already running. Wait for it to finish.',
             );
         }
 

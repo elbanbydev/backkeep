@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Hifz\Exceptions\RestoreFailedException;
-use Hifz\Facades\Hifz;
-use Hifz\Models\Backup;
-use Hifz\Support\Checksum;
-use Hifz\Tests\Integration\IntegrationTestCase;
+use Backkeep\Exceptions\RestoreFailedException;
+use Backkeep\Facades\Backkeep;
+use Backkeep\Models\Backup;
+use Backkeep\Support\Checksum;
+use Backkeep\Tests\Integration\IntegrationTestCase;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -116,7 +116,7 @@ it('backs up and restores a live database with awkward data, a view and a large 
     }
 
     $before = snapshot();
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     expect($backup->status->value)->toBe('completed');
 
@@ -135,16 +135,16 @@ it('backs up and restores a live database with awkward data, a view and a large 
         DB::statement('DROP FUNCTION IF EXISTS it_double');
     }
 
-    Hifz::restore((int) $backup->getKey(), 'database', true);
+    Backkeep::restore((int) $backup->getKey(), 'database', true);
     DB::purge();
 
     expect(snapshot())->toBe($before)
-        ->and(DB::table((string) config('hifz.tables.backups'))->count())->toBeGreaterThanOrEqual(1);
+        ->and(DB::table((string) config('backkeep.tables.backups'))->count())->toBeGreaterThanOrEqual(1);
 
     if ($mysql) {
-        DB::statement('CALL it_proc(@hifz_total)');
+        DB::statement('CALL it_proc(@backkeep_total)');
 
-        expect((int) DB::selectOne('SELECT @hifz_total AS t')->t)->toBe(20000)
+        expect((int) DB::selectOne('SELECT @backkeep_total AS t')->t)->toBe(20000)
             ->and((int) DB::selectOne('SELECT it_double(21) AS d')->d)->toBe(42)
             ->and((int) DB::selectOne("SELECT COUNT(*) AS c FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'it_view'")->c)->toBe(1)
             ->and((int) DB::selectOne("SELECT COUNT(*) AS c FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME = 'it_trg'")->c)->toBe(1)
@@ -166,7 +166,7 @@ it('refuses a dump that is garbage, and the protected copy brings the data back'
     });
 
     DB::table('it_garbage')->insert(['label' => 'before']);
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     // What a restore has to survive: a valid archive whose dump is not a dump.
     // Nothing in it can be applied, so the client stops, but only after the
@@ -190,10 +190,10 @@ it('refuses a dump that is garbage, and the protected copy brings the data back'
 
     Backup::query()->whereKey($backup->getKey())->update(['checksum' => Checksum::ofFile($path)]);
 
-    expect(fn () => Hifz::restore((int) $backup->getKey(), 'database', true))
+    expect(fn () => Backkeep::restore((int) $backup->getKey(), 'database', true))
         ->toThrow(RestoreFailedException::class);
 
-    expect(Artisan::call('hifz:recover', ['--restore-safety' => true, '--force' => true]))->toBe(0);
+    expect(Artisan::call('backkeep:recover', ['--restore-safety' => true, '--force' => true]))->toBe(0);
 
     DB::purge();
 
@@ -223,11 +223,11 @@ it('leaves out a view whose definition no longer runs, so the backup still resto
         Schema::drop('it_dangling_base');
     }
 
-    $backup = Hifz::run('database');
+    $backup = Backkeep::run('database');
 
     // The view is not in the backup, and the backup still applies: a view that
     // cannot be created must not take the whole restore down with it.
-    Hifz::restore((int) $backup->getKey(), 'database', true);
+    Backkeep::restore((int) $backup->getKey(), 'database', true);
     DB::purge();
 
     expect(DB::table('it_kept')->pluck('label')->all())->toBe(['kept']);

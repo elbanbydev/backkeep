@@ -1,6 +1,6 @@
-@extends('hifz::layout')
+@extends('backkeep::layout')
 
-@section('title', 'Protected copies · Hifz')
+@section('title', 'Protected copies · Backkeep')
 
 @php
     $size = function (int $bytes): string {
@@ -48,12 +48,12 @@
                                 This replaces live data with the state held in this copy. It restores from a
                                 throwaway copy of it and retries on failure; the protected copy itself is never changed.
                             </p>
-                            <form method="post" action="{{ route('hifz.ui.protected.rollback', $copy['name']) }}">
+                            <form method="post" action="{{ route('backkeep.ui.protected.rollback', $copy['name']) }}">
                                 @csrf
                                 <label for="rb-{{ $loop->index }}">Type the copy name to confirm</label>
                                 <input type="text" id="rb-{{ $loop->index }}" name="confirm" autocomplete="off" placeholder="{{ $copy['name'] }}">
                                 <div class="modal-actions">
-                                    <a class="btn" href="{{ route('hifz.ui.protected') }}">Cancel</a>
+                                    <a class="btn" href="{{ route('backkeep.ui.protected') }}">Cancel</a>
                                     <button class="btn danger" type="submit">Roll back now</button>
                                 </div>
                             </form>
@@ -67,13 +67,13 @@
                         <div class="modal-card">
                             <h3>Delete {{ $copy['name'] }}</h3>
                             <p>After this, the state it held can no longer be restored. This cannot be undone.</p>
-                            <form method="post" action="{{ route('hifz.ui.protected.destroy', $copy['name']) }}">
+                            <form method="post" action="{{ route('backkeep.ui.protected.destroy', $copy['name']) }}">
                                 @csrf
                                 @method('DELETE')
                                 <label for="del-{{ $loop->index }}">Type the copy name to confirm</label>
                                 <input type="text" id="del-{{ $loop->index }}" name="confirm" autocomplete="off" placeholder="{{ $copy['name'] }}">
                                 <div class="modal-actions">
-                                    <a class="btn" href="{{ route('hifz.ui.protected') }}">Cancel</a>
+                                    <a class="btn" href="{{ route('backkeep.ui.protected') }}">Cancel</a>
                                     <button class="btn danger" type="submit">Delete it</button>
                                 </div>
                             </form>

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Database;
+namespace Backkeep\Database;
 
-use Hifz\Contracts\DatabaseDumper;
-use Hifz\Exceptions\BackupFailedException;
-use Hifz\Exceptions\RestoreFailedException;
+use Backkeep\Contracts\DatabaseDumper;
+use Backkeep\Exceptions\BackupFailedException;
+use Backkeep\Exceptions\RestoreFailedException;
 use PDO;
 use PDOException;
 
@@ -59,7 +59,7 @@ final class SqliteDumper implements DatabaseDumper
 
         // Written beside the database and renamed into place, so a copy that
         // stops halfway (a full disk) leaves the old file where it was.
-        $temporary = $this->databasePath.'.hifz-restore';
+        $temporary = $this->databasePath.'.backkeep-restore';
 
         if (! @copy($dumpPath, $temporary)) {
             @unlink($temporary);

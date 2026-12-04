@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Hifz\Support\StatementSplitter;
+use Backkeep\Support\StatementSplitter;
 
 it('splits plain statements', function (): void {
     $statements = StatementSplitter::split("CREATE TABLE a (id int);\nINSERT INTO a VALUES (1);");
@@ -38,7 +38,7 @@ it('returns nothing for empty input', function (): void {
 it('gives the same statements however the file is cut into pieces', function (): void {
     $sql = "-- c\nINSERT INTO t VALUES ('a;b', 'it''s', \"x\\\"y\");/* ; */\nINSERT INTO `t;1` VALUES (1);\nSELECT 2 -- tail ;\n;SELECT '--'; SELECT 3";
     $expected = StatementSplitter::split($sql);
-    $path = tempnam(sys_get_temp_dir(), 'hifz-split-');
+    $path = tempnam(sys_get_temp_dir(), 'backkeep-split-');
     file_put_contents($path, $sql);
 
     foreach ([1, 2, 3, 5, 7, 13, 1000] as $size) {
@@ -69,7 +69,7 @@ it('keeps a routine whole when the dump changes the delimiter', function (): voi
 it('reads a delimiter change however the file is cut into pieces', function (): void {
     $sql = "DELIMITER $$\nCREATE TRIGGER t BEFORE INSERT ON a FOR EACH ROW SET @x = 1$$\nDELIMITER ;\nSELECT 1;\n";
 
-    $path = sys_get_temp_dir().'/hifz-splitter-'.bin2hex(random_bytes(4)).'.sql';
+    $path = sys_get_temp_dir().'/backkeep-splitter-'.bin2hex(random_bytes(4)).'.sql';
     file_put_contents($path, $sql);
 
     $statements = iterator_to_array(StatementSplitter::fromFile($path, 3), false);
@@ -120,7 +120,7 @@ it('never invents or drops a character, whatever it is given', function (): void
         }
 
         // The same input cut into small pieces gives the same statements.
-        $path = sys_get_temp_dir().'/hifz-fuzz-'.bin2hex(random_bytes(4)).'.sql';
+        $path = sys_get_temp_dir().'/backkeep-fuzz-'.bin2hex(random_bytes(4)).'.sql';
         file_put_contents($path, $sql);
 
         $chunked = iterator_to_array(StatementSplitter::fromFile($path, 7), false);

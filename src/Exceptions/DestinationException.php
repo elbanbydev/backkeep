@@ -2,6 +2,6 @@
 
 declare(strict_types=1);
 
-namespace Hifz\Exceptions;
+namespace Backkeep\Exceptions;
 
-class DestinationException extends HifzException {}
+class DestinationException extends BackkeepException {}
