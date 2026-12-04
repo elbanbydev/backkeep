@@ -1,0 +1,265 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Enabled
+    |--------------------------------------------------------------------------
+    |
+    | A single switch for the whole package. When it is false, hifz:run and
+    | the scheduled run do nothing and every backup command says so.
+    |
+    */
+
+    'enabled' => (bool) env('HIFZ_ENABLED', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Environments
+    |--------------------------------------------------------------------------
+    |
+    | Every backup is tagged with the environment it was taken from, so a
+    | production backup is never restored over a staging database by mistake.
+    | Add or remove names freely; they are just labels stored on the row.
+    |
+    */
+
+    'environments' => ['production', 'staging', 'local'],
+
+    'environment' => env('HIFZ_ENVIRONMENT', env('APP_ENV', 'production')),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Destinations
+    |--------------------------------------------------------------------------
+    |
+    | Every enabled destination receives a copy of each backup. The first
+    | enabled one is the primary: its location is the one recorded on the
+    | backup row and the one a download link points at.
+    |
+    | The local destination keeps the reference implementation's two-path
+    | idea: a primary folder, and an optional second folder that gets an
+    | automatic copy (another disk, a mounted network share, a USB drive).
+    |
+    */
+
+    'destinations' => [
+
+        'local' => [
+            'enabled' => (bool) env('HIFZ_LOCAL_ENABLED', true),
+            'path' => env('HIFZ_LOCAL_PATH', storage_path('hifz')),
+            'secondary_path' => env('HIFZ_LOCAL_SECONDARY_PATH'),
+        ],
+
+        'ftp' => [
+            'enabled' => (bool) env('HIFZ_FTP_ENABLED', false),
+            'host' => env('HIFZ_FTP_HOST'),
+            'port' => (int) env('HIFZ_FTP_PORT', 21),
+            'username' => env('HIFZ_FTP_USERNAME'),
+            'password' => env('HIFZ_FTP_PASSWORD'),
+            'path' => env('HIFZ_FTP_PATH', '/backups'),
+            'passive' => (bool) env('HIFZ_FTP_PASSIVE', true),
+            'ssl' => (bool) env('HIFZ_FTP_SSL', false),
+            'timeout' => (int) env('HIFZ_FTP_TIMEOUT', 30),
+        ],
+
+        /*
+         | Any Laravel filesystem disk: s3, spaces, r2, b2, a second local
+         | disk. Nothing cloud specific lives in this package, the disk
+         | configuration in your own config/filesystems.php decides.
+         */
+
+        'disk' => [
+            'enabled' => (bool) env('HIFZ_DISK_ENABLED', false),
+            'disk' => env('HIFZ_DISK', 's3'),
+            'path' => env('HIFZ_DISK_PATH', 'hifz'),
+        ],
+
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Database
+    |--------------------------------------------------------------------------
+    |
+    | The dump is written in pure PHP over PDO, so it works on shared hosting
+    | where shell binaries are unavailable. If you would rather use a native
+    | binary (much faster on large databases), set dump.binary.
+    |
+    */
+
+    'database' => [
+        'connection' => env('HIFZ_DB_CONNECTION'),
+        'chunk' => (int) env('HIFZ_DB_CHUNK', 500),
+        'exclude_tables' => [],
+        'dump' => [
+            'binary' => env('HIFZ_DB_DUMP_BINARY'),
+            'timeout' => (int) env('HIFZ_DB_DUMP_TIMEOUT', 600),
+        ],
+        'restore' => [
+            'binary' => env('HIFZ_DB_RESTORE_BINARY'),
+            'timeout' => (int) env('HIFZ_DB_RESTORE_TIMEOUT', 900),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Files
+    |--------------------------------------------------------------------------
+    |
+    | Paths may be absolute or relative to the application base path. Names in
+    | `exclude` match any path segment, so "vendor" also skips nested vendor
+    | folders. .env is excluded by default on purpose: a backup that carries
+    | your secrets off the server is a liability unless you encrypt it.
+    |
+    */
+
+    'files' => [
+        'include' => [
+            storage_path('app/public'),
+        ],
+        'exclude' => [
+            'vendor',
+            'node_modules',
+            '.git',
+            '.env',
+            'hifz',
+        ],
+        'follow_links' => false,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Archive
+    |--------------------------------------------------------------------------
+    |
+    | compression false stores a database-only backup as a plain .sql file.
+    | File backups are always zipped, that is the archive itself.
+    |
+    | Encryption is AES-256-GCM over the finished artifact. The key is any
+    | string: it is hashed into a 32 byte key. Keep it outside the backup, in
+    | your .env and in your password manager. A backup you cannot decrypt is
+    | not a backup.
+    |
+    */
+
+    'archive' => [
+        'compression' => (bool) env('HIFZ_COMPRESSION', true),
+        'encryption' => [
+            'enabled' => (bool) env('HIFZ_ENCRYPTION', false),
+            'key' => env('HIFZ_ENCRYPTION_KEY'),
+        ],
+        'temporary_path' => env('HIFZ_TEMP_PATH'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Retention
+    |--------------------------------------------------------------------------
+    |
+    | After a successful run, the oldest completed backups beyond max_count
+    | are deleted (auto_cleanup) together with their files. Failed rows are
+    | kept for inspection unless keep_failed is false.
+    |
+    */
+
+    'retention' => [
+        'max_count' => (int) env('HIFZ_MAX_BACKUPS', 3),
+        'auto_cleanup' => (bool) env('HIFZ_AUTO_CLEANUP', true),
+        'keep_failed' => (bool) env('HIFZ_KEEP_FAILED', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Schedule
+    |--------------------------------------------------------------------------
+    |
+    | Registers the backup on Laravel's scheduler when enabled. Frequency is
+    | daily, weekly or monthly, at the given hour and minute in the
+    | application timezone.
+    |
+    */
+
+    'schedule' => [
+        'enabled' => (bool) env('HIFZ_SCHEDULE', false),
+        'frequency' => env('HIFZ_SCHEDULE_FREQUENCY', 'daily'),
+        'hour' => (int) env('HIFZ_SCHEDULE_HOUR', 22),
+        'minute' => (int) env('HIFZ_SCHEDULE_MINUTE', 15),
+        'type' => env('HIFZ_SCHEDULE_TYPE', 'full'),
+        'environment' => env('HIFZ_SCHEDULE_ENVIRONMENT'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Queue
+    |--------------------------------------------------------------------------
+    |
+    | A backup of a real application takes longer than a web request should
+    | live, so the package can push the work onto a queue. sync=true runs it
+    | inline, which is what a small site or a test suite wants.
+    |
+    */
+
+    'queue' => [
+        'sync' => (bool) env('HIFZ_QUEUE_SYNC', true),
+        'connection' => env('HIFZ_QUEUE_CONNECTION'),
+        'queue' => env('HIFZ_QUEUE'),
+        'timeout' => (int) env('HIFZ_QUEUE_TIMEOUT', 1800),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notifications
+    |--------------------------------------------------------------------------
+    |
+    | Plain mail through the application's mailer. `to` accepts a comma
+    | separated list in the environment variable. Download links are signed
+    | URLs for the route below, so they stop working after download_ttl
+    | minutes and cannot be guessed.
+    |
+    */
+
+    'notifications' => [
+        'mail' => [
+            'enabled' => (bool) env('HIFZ_MAIL', false),
+            'to' => array_values(array_filter(array_map('trim', explode(',', (string) env('HIFZ_MAIL_TO', ''))))),
+            'on_success' => (bool) env('HIFZ_MAIL_ON_SUCCESS', true),
+            'on_failure' => (bool) env('HIFZ_MAIL_ON_FAILURE', true),
+            'include_download_links' => (bool) env('HIFZ_MAIL_DOWNLOAD_LINKS', true),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Download route
+    |--------------------------------------------------------------------------
+    |
+    | Off by default. When enabled it registers GET {prefix}/backups/{id}
+    | behind the signed middleware, which is what notification links use.
+    | Point it at a middleware group that suits you, and keep the package
+    | routes out of the public internet if your backups are sensitive.
+    |
+    */
+
+    'download' => [
+        'enabled' => (bool) env('HIFZ_DOWNLOAD_ROUTE', false),
+        'prefix' => env('HIFZ_DOWNLOAD_PREFIX', 'hifz'),
+        'middleware' => ['web', 'signed'],
+        'ttl' => (int) env('HIFZ_DOWNLOAD_TTL', 4320),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tables
+    |--------------------------------------------------------------------------
+    */
+
+    'tables' => [
+        'backups' => 'hifz_backups',
+        'logs' => 'hifz_backup_logs',
+    ],
+
+];

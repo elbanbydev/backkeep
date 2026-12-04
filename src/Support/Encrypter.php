@@ -1,0 +1,206 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Hifz\Support;
+
+use Hifz\Exceptions\HifzException;
+
+/**
+ * Optional at-rest encryption for a finished backup file.
+ *
+ * AES-256-GCM per 1 MiB chunk, each chunk with its own nonce derived from a
+ * random 8 byte base plus the chunk index, so a multi-gigabyte archive is
+ * never held in memory and a tampered chunk fails authentication instead of
+ * decrypting to garbage. The key is any string from your configuration: it is
+ * hashed into a 32 byte key here.
+ *
+ * Format: "HIFZ1" | base(8) | repeated [ length(4) | nonce(12) | cipher | tag(16) ]
+ */
+final class Encrypter
+{
+    public const MAGIC = 'HIFZ1';
+
+    private const CHUNK = 1048576;
+
+    private const TAG_LENGTH = 16;
+
+    private string $key;
+
+    public function __construct(string $key)
+    {
+        if (trim($key) === '') {
+            throw new HifzException(
+                'Encryption is enabled but hifz.archive.encryption.key is empty. Set HIFZ_ENCRYPTION_KEY.',
+            );
+        }
+
+        $this->key = hash('sha256', 'hifz-encryption:' . $key, true);
+    }
+
+    public function isEncrypted(string $path): bool
+    {
+        if (! is_file($path)) {
+            return false;
+        }
+
+        $handle = @fopen($path, 'rb');
+
+        if ($handle === false) {
+            return false;
+        }
+
+        $header = fread($handle, strlen(self::MAGIC));
+        fclose($handle);
+
+        return $header === self::MAGIC;
+    }
+
+    public function encrypt(string $source, string $target): void
+    {
+        $in = @fopen($source, 'rb');
+        if ($in === false) {
+            throw new HifzException(sprintf('Could not open [%s] to encrypt it.', $source));
+        }
+
+        $out = @fopen($target, 'wb');
+        if ($out === false) {
+            fclose($in);
+
+            throw new HifzException(sprintf('Could not create [%s] for the encrypted backup.', $target));
+        }
+
+        $base = random_bytes(8);
+        fwrite($out, self::MAGIC . $base);
+
+        $index = 0;
+
+        try {
+            while (! feof($in)) {
+                $chunk = fread($in, self::CHUNK);
+
+                if ($chunk === false) {
+                    throw new HifzException(sprintf('Could not read [%s] while encrypting.', $source));
+                }
+
+                if ($chunk === '') {
+                    break;
+                }
+
+                $nonce = $base . pack('N', $index);
+                $tag = '';
+
+                $cipher = openssl_encrypt(
+                    $chunk,
+                    'aes-256-gcm',
+                    $this->key,
+                    OPENSSL_RAW_DATA,
+                    $nonce,
+                    $tag,
+                    '',
+                    self::TAG_LENGTH,
+                );
+
+                if ($cipher === false || strlen($tag) !== self::TAG_LENGTH) {
+                    throw new HifzException('Encryption failed for a chunk of the backup.');
+                }
+
+                fwrite($out, pack('N', strlen($cipher)) . $nonce . $cipher . $tag);
+                $index++;
+            }
+        } finally {
+            fclose($in);
+            fclose($out);
+        }
+    }
+
+    public function decrypt(string $source, string $target): void
+    {
+        $in = @fopen($source, 'rb');
+        if ($in === false) {
+            throw new HifzException(sprintf('Could not open the encrypted backup [%s].', $source));
+        }
+
+        $out = @fopen($target, 'wb');
+        if ($out === false) {
+            fclose($in);
+
+            throw new HifzException(sprintf('Could not create [%s] while decrypting.', $target));
+        }
+
+        try {
+            $header = $this->readExact($in, strlen(self::MAGIC));
+
+            if ($header !== self::MAGIC) {
+                throw new HifzException(sprintf('[%s] is not a Hifz encrypted backup.', $source));
+            }
+
+            $base = $this->readExact($in, 8);
+            $index = 0;
+
+            while (true) {
+                $lengthBytes = fread($in, 4);
+
+                if ($lengthBytes === false || $lengthBytes === '') {
+                    break;
+                }
+
+                if (strlen($lengthBytes) !== 4) {
+                    throw new HifzException('The encrypted backup is truncated.');
+                }
+
+                $length = unpack('N', $lengthBytes);
+                $length = is_array($length) ? (int) $length[1] : 0;
+
+                $nonce = $this->readExact($in, 12);
+                $cipher = $length > 0 ? $this->readExact($in, $length) : '';
+                $tag = $this->readExact($in, self::TAG_LENGTH);
+
+                if ($nonce !== $base . pack('N', $index)) {
+                    throw new HifzException('The encrypted backup is out of order or was edited.');
+                }
+
+                $plain = openssl_decrypt(
+                    $cipher,
+                    'aes-256-gcm',
+                    $this->key,
+                    OPENSSL_RAW_DATA,
+                    $nonce,
+                    $tag,
+                );
+
+                if ($plain === false) {
+                    throw new HifzException(
+                        'This backup could not be decrypted: wrong key, or the file was changed.',
+                    );
+                }
+
+                fwrite($out, $plain);
+                $index++;
+            }
+        } finally {
+            fclose($in);
+            fclose($out);
+        }
+    }
+
+    /**
+     * @param resource $handle
+     */
+    private function readExact($handle, int $length): string
+    {
+        $buffer = '';
+
+        while (strlen($buffer) < $length) {
+            $read = fread($handle, $length - strlen($buffer));
+
+            if ($read === false || $read === '') {
+                throw new HifzException('The encrypted backup is truncated.');
+            }
+
+            $buffer .= $read;
+        }
+
+        return $buffer;
+    }
+}

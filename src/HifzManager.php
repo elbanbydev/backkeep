@@ -1,0 +1,389 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Hifz;
+
+use Hifz\Contracts\Archiver;
+use Hifz\Contracts\Destination;
+use Hifz\Data\BackupStats;
+use Hifz\Data\RestoreResult;
+use Hifz\Data\SystemCheck;
+use Hifz\Database\DumperFactory;
+use Hifz\Destinations\DestinationResolver;
+use Hifz\Enums\BackupStatus;
+use Hifz\Enums\BackupType;
+use Hifz\Enums\RestoreType;
+use Hifz\Events\RestoreCompleted;
+use Hifz\Events\RestoreFailed;
+use Hifz\Events\RestoreStarted;
+use Hifz\Exceptions\HifzException;
+use Hifz\Exceptions\RestoreFailedException;
+use Hifz\Jobs\RunBackupJob;
+use Hifz\Models\Backup;
+use Hifz\Support\Encrypter;
+use Hifz\Support\FileTree;
+use Hifz\Support\Retention;
+use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Collection;
+
+/**
+ * The package's front door: what a developer calls from a controller, a
+ * command or a test. Hifz::run(), Hifz::restore(), Hifz::stats().
+ */
+final class HifzManager
+{
+    public function __construct(
+        private readonly Repository $config,
+        private readonly BackupRunner $runner,
+        private readonly DestinationResolver $destinations,
+        private readonly Retention $retention,
+        private readonly DumperFactory $dumpers,
+        private readonly Archiver $archiver,
+        private readonly Dispatcher $bus,
+        private readonly Application $app,
+    ) {
+    }
+
+    public function run(BackupType|string $type = BackupType::Full, ?string $environment = null): Backup
+    {
+        return $this->runner->run($this->type($type), $environment);
+    }
+
+    /**
+     * Hand the backup to the queue instead of taking it inline.
+     */
+    public function queue(BackupType|string $type = BackupType::Full, ?string $environment = null): void
+    {
+        $this->bus->dispatch(new RunBackupJob($this->type($type), $environment));
+    }
+
+    /**
+     * @param array{type?:string, status?:string, environment?:string} $filters
+     *
+     * @return Collection<int, Backup>
+     */
+    public function backups(array $filters = [], int $limit = 20): Collection
+    {
+        $query = Backup::query()->orderByDesc('created_at')->orderByDesc('id');
+
+        if (isset($filters['type']) && $filters['type'] !== '') {
+            $query->where('type', $filters['type']);
+        }
+
+        if (isset($filters['status']) && $filters['status'] !== '') {
+            $query->where('status', $filters['status']);
+        }
+
+        if (isset($filters['environment']) && $filters['environment'] !== '') {
+            $query->where('environment', $filters['environment']);
+        }
+
+        return $query->limit(max(1, $limit))->get();
+    }
+
+    public function stats(): BackupStats
+    {
+        $total = Backup::query()->count();
+        $completed = Backup::query()->where('status', BackupStatus::Completed->value)->count();
+        $failed = Backup::query()->where('status', BackupStatus::Failed->value)->count();
+        $totalSize = (int) Backup::query()->where('status', BackupStatus::Completed->value)->sum('size');
+        $averageDuration = Backup::query()->whereNotNull('duration_ms')->avg('duration_ms');
+
+        return new BackupStats(
+            total: $total,
+            completed: $completed,
+            failed: $failed,
+            totalSize: $totalSize,
+            averageSize: $completed > 0 ? intdiv($totalSize, $completed) : 0,
+            averageDurationMs: (int) round((float) $averageDuration),
+        );
+    }
+
+    public function restore(int $id, RestoreType|string $type = RestoreType::Full, bool $force = false): RestoreResult
+    {
+        $restoreType = $type instanceof RestoreType ? $type : RestoreType::fromInput($type);
+
+        $backup = Backup::query()->find($id);
+
+        if (! $backup instanceof Backup) {
+            throw new RestoreFailedException(sprintf('There is no backup with id %d.', $id));
+        }
+
+        if (! $backup->isCompleted()) {
+            throw new RestoreFailedException(sprintf(
+                'Backup %s is %s; only a completed backup can be restored.',
+                $backup->name,
+                $backup->status->value,
+            ));
+        }
+
+        if (! $force) {
+            throw new RestoreFailedException(
+                'A restore replaces live data. Re-run with force to confirm you mean it.',
+            );
+        }
+
+        event(new RestoreStarted($backup));
+
+        $workDirectory = rtrim(sys_get_temp_dir(), '/') . '/hifz-restore-' . bin2hex(random_bytes(6));
+
+        if (! @mkdir($workDirectory, 0775, true) && ! is_dir($workDirectory)) {
+            throw new RestoreFailedException(sprintf('Could not create the working directory [%s].', $workDirectory));
+        }
+
+        $steps = [];
+        $statements = 0;
+        $files = 0;
+
+        try {
+            $local = $this->pullArtifact($backup, $workDirectory);
+            $steps[] = 'Copied the backup down from ' . ($backup->destination ?? 'the primary destination') . '.';
+
+            if (str_ends_with($local, '.enc')) {
+                $key = (string) $this->config->get('hifz.archive.encryption.key', '');
+                $decrypted = $local . '.plain';
+                (new Encrypter($key))->decrypt($local, $decrypted);
+                @unlink($local);
+                $local = $decrypted;
+                $steps[] = 'Decrypted the backup.';
+            }
+
+            $extractedDirectory = null;
+            $sqlPath = null;
+
+            if ($this->isZip($local)) {
+                $extractedDirectory = $workDirectory . '/extracted';
+
+                if (! @mkdir($extractedDirectory, 0775, true) && ! is_dir($extractedDirectory)) {
+                    throw new RestoreFailedException('Could not create the extraction directory.');
+                }
+
+                $entries = $this->archiver->extract($local, $extractedDirectory);
+                $steps[] = sprintf('Unpacked %d files.', $entries);
+                $sqlPath = $this->findSql($extractedDirectory);
+            } elseif (str_ends_with($local, '.sql')) {
+                $sqlPath = $local;
+            }
+
+            if ($restoreType->includesDatabase()) {
+                if ($sqlPath === null) {
+                    throw new RestoreFailedException('This backup has no database dump in it.');
+                }
+
+                $statements = $this->dumpers->make()->restore($sqlPath);
+                $steps[] = sprintf('Database restored: %d statements.', $statements);
+            }
+
+            if ($restoreType->includesFiles()) {
+                if ($extractedDirectory === null) {
+                    throw new RestoreFailedException('This backup has no files in it.');
+                }
+
+                $files = FileTree::copy(
+                    $extractedDirectory,
+                    $this->app->basePath(),
+                    $sqlPath === null ? [] : [basename($sqlPath)],
+                );
+                $steps[] = sprintf('Files restored: %d.', $files);
+            }
+
+            event(new RestoreCompleted($backup));
+
+            return new RestoreResult((int) $backup->getKey(), $restoreType, $steps, $statements, $files);
+        } catch (\Throwable $exception) {
+            event(new RestoreFailed($backup));
+
+            throw new RestoreFailedException($exception->getMessage(), 0, $exception);
+        } finally {
+            $this->removeDirectory($workDirectory);
+        }
+    }
+
+    public function delete(int $id): bool
+    {
+        $backup = Backup::query()->find($id);
+
+        if (! $backup instanceof Backup) {
+            return false;
+        }
+
+        $this->runner->deleteStoredFiles($backup);
+
+        return (bool) $backup->delete();
+    }
+
+    public function clean(bool $dryRun = false): int
+    {
+        $stale = $this->retention->stale();
+
+        if ($dryRun) {
+            return $stale->count();
+        }
+
+        $deleted = 0;
+
+        foreach ($stale as $backup) {
+            if ($this->delete((int) $backup->getKey())) {
+                $deleted++;
+            }
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * @return array<string, Destination>
+     */
+    public function destinations(): array
+    {
+        return $this->destinations->all();
+    }
+
+    public function check(): SystemCheck
+    {
+        $items = [];
+
+        $enabled = (bool) $this->config->get('hifz.enabled', true);
+        $items[] = ['label' => 'Hifz enabled', 'ok' => $enabled, 'detail' => $enabled ? 'yes' : 'HIFZ_ENABLED is false'];
+
+        $destinations = [];
+
+        try {
+            $destinations = $this->destinations->all();
+            $items[] = [
+                'label' => 'Destinations',
+                'ok' => $destinations !== [],
+                'detail' => $destinations === [] ? 'none enabled' : implode(', ', array_keys($destinations)),
+            ];
+        } catch (\Throwable $exception) {
+            $items[] = ['label' => 'Destinations', 'ok' => false, 'detail' => $exception->getMessage()];
+        }
+
+        $localPath = $this->config->get('hifz.destinations.local.path');
+
+        if ((bool) $this->config->get('hifz.destinations.local.enabled', true) && is_string($localPath)) {
+            $writable = is_dir($localPath) ? is_writable($localPath) : is_writable(dirname($localPath));
+            $items[] = [
+                'label' => 'Local backup folder',
+                'ok' => $writable,
+                'detail' => $localPath . ($writable ? ' (writable)' : ' (not writable)'),
+            ];
+        }
+
+        $zip = class_exists(\ZipArchive::class);
+        $items[] = ['label' => 'Zip extension', 'ok' => $zip, 'detail' => $zip ? 'available' : 'missing'];
+
+        try {
+            $tables = $this->dumpers->make()->tableCount();
+            $items[] = ['label' => 'Database', 'ok' => true, 'detail' => sprintf('%d tables', $tables)];
+        } catch (\Throwable $exception) {
+            $items[] = ['label' => 'Database', 'ok' => false, 'detail' => $exception->getMessage()];
+        }
+
+        if ((bool) $this->config->get('hifz.archive.encryption.enabled', false)) {
+            $key = (string) $this->config->get('hifz.archive.encryption.key', '');
+            $items[] = [
+                'label' => 'Encryption key',
+                'ok' => trim($key) !== '',
+                'detail' => trim($key) === '' ? 'enabled but no key is set' : 'set',
+            ];
+        }
+
+        $scheduleEnabled = (bool) $this->config->get('hifz.schedule.enabled', false);
+        $items[] = [
+            'label' => 'Schedule',
+            'ok' => true,
+            'detail' => $scheduleEnabled
+                ? sprintf(
+                    '%s at %02d:%02d',
+                    (string) $this->config->get('hifz.schedule.frequency', 'daily'),
+                    (int) $this->config->get('hifz.schedule.hour', 22),
+                    (int) $this->config->get('hifz.schedule.minute', 15),
+                )
+                : 'off',
+        ];
+
+        return new SystemCheck($items);
+    }
+
+    private function type(BackupType|string $type): BackupType
+    {
+        return $type instanceof BackupType ? $type : BackupType::fromInput($type);
+    }
+
+    private function pullArtifact(Backup $backup, string $workDirectory): string
+    {
+        $fileName = $backup->fileName();
+        $destinations = $this->destinations->all();
+        $name = $backup->destination ?? '';
+        $destination = $destinations[$name] ?? null;
+
+        if ($destination === null) {
+            $first = $destinations === [] ? false : reset($destinations);
+            $destination = $first instanceof Destination ? $first : null;
+        }
+
+        if ($destination === null) {
+            throw new HifzException('No destination is configured, so the backup cannot be read back.');
+        }
+
+        $target = $workDirectory . '/' . $fileName;
+        $destination->copyTo($fileName, $target);
+
+        return $target;
+    }
+
+    private function isZip(string $path): bool
+    {
+        $handle = @fopen($path, 'rb');
+
+        if ($handle === false) {
+            return false;
+        }
+
+        $magic = fread($handle, 2);
+        fclose($handle);
+
+        return $magic === 'PK';
+    }
+
+    private function findSql(string $directory): ?string
+    {
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
+        );
+
+        foreach ($iterator as $item) {
+            if ($item instanceof \SplFileInfo && $item->isFile() && str_ends_with($item->getFilename(), '.sql')) {
+                return $item->getPathname();
+            }
+        }
+
+        return null;
+    }
+
+    private function removeDirectory(string $directory): void
+    {
+        if (! is_dir($directory)) {
+            return;
+        }
+
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+
+        foreach ($iterator as $item) {
+            if (! $item instanceof \SplFileInfo) {
+                continue;
+            }
+
+            $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+        }
+
+        @rmdir($directory);
+    }
+}

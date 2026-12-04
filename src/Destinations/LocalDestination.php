@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Hifz\Destinations;
+
+use Hifz\Contracts\Destination;
+use Hifz\Exceptions\DestinationException;
+
+final class LocalDestination implements Destination
+{
+    public function __construct(
+        private readonly string $path,
+        private readonly ?string $secondaryPath = null,
+    ) {
+    }
+
+    public function name(): string
+    {
+        return 'local';
+    }
+
+    public function put(string $localPath, string $remoteName): string
+    {
+        $target = $this->path . DIRECTORY_SEPARATOR . $remoteName;
+        $this->ensureDirectory($this->path);
+        $this->copy($localPath, $target);
+
+        if ($this->secondaryPath !== null && $this->secondaryPath !== '') {
+            $this->ensureDirectory($this->secondaryPath);
+            $this->copy($target, $this->secondaryPath . DIRECTORY_SEPARATOR . $remoteName);
+        }
+
+        return $target;
+    }
+
+    public function delete(string $remoteName): bool
+    {
+        $target = $this->path . DIRECTORY_SEPARATOR . $remoteName;
+        $deleted = true;
+
+        if (is_file($target)) {
+            $deleted = @unlink($target);
+        }
+
+        if ($this->secondaryPath !== null && $this->secondaryPath !== '') {
+            $secondary = $this->secondaryPath . DIRECTORY_SEPARATOR . $remoteName;
+            if (is_file($secondary)) {
+                $deleted = @unlink($secondary) && $deleted;
+            }
+        }
+
+        return $deleted;
+    }
+
+    public function exists(string $remoteName): bool
+    {
+        return is_file($this->path . DIRECTORY_SEPARATOR . $remoteName);
+    }
+
+    public function size(string $remoteName): ?int
+    {
+        $target = $this->path . DIRECTORY_SEPARATOR . $remoteName;
+        $size = is_file($target) ? filesize($target) : false;
+
+        return $size === false ? null : $size;
+    }
+
+    public function location(string $remoteName): string
+    {
+        $location = $this->path . DIRECTORY_SEPARATOR . $remoteName;
+
+        if ($this->secondaryPath !== null && $this->secondaryPath !== '') {
+            $location .= ' (+ copy in ' . $this->secondaryPath . ')';
+        }
+
+        return $location;
+    }
+
+    public function copyTo(string $remoteName, string $targetPath): void
+    {
+        $source = $this->path . DIRECTORY_SEPARATOR . $remoteName;
+
+        if (! is_file($source)) {
+            throw new DestinationException(sprintf('The backup [%s] is not in [%s].', $remoteName, $this->path));
+        }
+
+        $this->copy($source, $targetPath);
+    }
+
+    public function downloadUrl(string $remoteName): ?string
+    {
+        return null;
+    }
+
+    public function secondaryPath(): ?string
+    {
+        return $this->secondaryPath;
+    }
+
+    private function ensureDirectory(string $directory): void
+    {
+        if (is_dir($directory)) {
+            return;
+        }
+
+        if (! @mkdir($directory, 0775, true) && ! is_dir($directory)) {
+            throw new DestinationException(sprintf('Could not create backup directory [%s].', $directory));
+        }
+    }
+
+    private function copy(string $from, string $to): void
+    {
+        if (! is_file($from)) {
+            throw new DestinationException(sprintf('Backup artifact [%s] is missing.', $from));
+        }
+
+        if (! @copy($from, $to)) {
+            throw new DestinationException(sprintf('Could not copy the backup to [%s]. Check the folder permissions.', $to));
+        }
+    }
+}

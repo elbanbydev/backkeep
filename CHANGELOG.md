@@ -1,0 +1,26 @@
+# Changelog
+
+## 0.1.0 - 2026-12-04
+
+First release, experimental.
+
+- Backup types: database only, files only, and full (database + files in one
+  archive).
+- Environments: every backup is tagged, so a production backup is never
+  restored over staging by accident.
+- Database dumps written in pure PHP over PDO for MySQL/MariaDB and SQLite, so
+  shared hosting with no shell works. PostgreSQL uses the official `pg_dump`
+  and `psql` binaries and says so when they are missing.
+- File backups as zip archives with include paths and path-segment exclusions.
+- Destinations: a local folder with an optional automatic second copy, FTP,
+  and any Laravel filesystem disk. Every enabled destination gets a copy, and
+  one failing destination does not lose the backup.
+- Optional AES-256-GCM encryption of the finished artifact, in 1 MiB chunks.
+- Retention: keep the newest N, clean up automatically or on demand.
+- Config-driven schedule (daily, weekly, monthly at an hour and minute).
+- Mail notifications on success and failure, with signed download links.
+- Restore for the database, the files, or both, behind an explicit
+  confirmation.
+- Per-backup operation log, statistics, and a system self-test.
+- Artisan commands: `hifz:run`, `hifz:list`, `hifz:stats`, `hifz:restore`,
+  `hifz:delete`, `hifz:clean`, `hifz:test`, `hifz:notify-test`.

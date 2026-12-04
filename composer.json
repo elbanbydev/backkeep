@@ -1,0 +1,76 @@
+{
+    "name": "elbanbydev/hifz",
+    "description": "Hifz (حفظ) - Laravel backups you can trust: database and file backups, retention, encryption, scheduling, verified restore and a pluggable destination layer (local, a second copy, FTP, any Flysystem disk). Experimental.",
+    "keywords": [
+        "laravel",
+        "backup",
+        "backups",
+        "database-backup",
+        "files-backup",
+        "restore",
+        "retention",
+        "encryption",
+        "ftp",
+        "s3",
+        "disaster-recovery",
+        "hifz",
+        "php",
+        "egypt",
+        "arabic"
+    ],
+    "license": "MIT",
+    "require": {
+        "php": "^8.2",
+        "illuminate/console": "^11.0 || ^12.0",
+        "illuminate/contracts": "^11.0 || ^12.0",
+        "illuminate/database": "^11.0 || ^12.0",
+        "illuminate/filesystem": "^11.0 || ^12.0",
+        "illuminate/mail": "^11.0 || ^12.0",
+        "illuminate/queue": "^11.0 || ^12.0",
+        "illuminate/support": "^11.0 || ^12.0"
+    },
+    "require-dev": {
+        "larastan/larastan": "^2.9 || ^3.0",
+        "laravel/pint": "^1.13",
+        "orchestra/testbench": "^9.0 || ^10.0",
+        "pestphp/pest": "^2.34 || ^3.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Hifz\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Hifz\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Hifz\\HifzServiceProvider"
+            ],
+            "aliases": {
+                "Hifz": "Hifz\\Facades\\Hifz"
+            }
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "scripts": {
+        "test": "pest",
+        "analyse": "phpstan analyse --memory-limit=512M",
+        "format": "pint",
+        "check": [
+            "@format --test",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
