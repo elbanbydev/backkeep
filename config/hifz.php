@@ -133,6 +133,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Incremental
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, a file backup carries only the files whose SHA-256 changed
+    | since the newest completed backup, plus a JSON note of what changed and
+    | what disappeared. Restoring then applies the chain from the base backup
+    | forward. Database dumps stay full: a partial SQL file is not a backup.
+    |
+    */
+
+    'incremental' => [
+        'enabled' => (bool) env('HIFZ_INCREMENTAL', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Archive
     |--------------------------------------------------------------------------
     |

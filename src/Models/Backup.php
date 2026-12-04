@@ -22,6 +22,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $destination
  * @property string|null $path
  * @property array<string, string>|null $locations
+ * @property array<string, array{size:int, mtime:int, sha256:string}>|null $manifest
+ * @property int|null $base_backup_id
  * @property int|null $size
  * @property int|null $duration_ms
  * @property string|null $error
@@ -41,6 +43,7 @@ class Backup extends Model
         'type' => BackupType::class,
         'status' => BackupStatus::class,
         'locations' => 'array',
+        'manifest' => 'array',
         'size' => 'integer',
         'duration_ms' => 'integer',
         'started_at' => 'datetime',

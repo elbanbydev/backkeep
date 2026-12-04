@@ -180,6 +180,19 @@ final class HifzManager
                     throw new RestoreFailedException('This backup has no files in it.');
                 }
 
+                if ($backup->base_backup_id !== null) {
+                    // An incremental archive holds only what changed. Copying
+                    // it over the application on its own would leave a mixed
+                    // file tree, so it refuses instead of half-restoring.
+                    throw new RestoreFailedException(sprintf(
+                        'Backup %s is incremental and builds on backup %d. Chain restore is not '
+                        .'implemented in this branch, so restoring it alone would leave a mixed '
+                        .'file tree. Restore the base backup, or wait for chain restore.',
+                        $backup->name,
+                        (int) $backup->base_backup_id,
+                    ));
+                }
+
                 $files = FileTree::copy(
                     $extractedDirectory,
                     $this->app->basePath(),

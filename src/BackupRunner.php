@@ -18,6 +18,7 @@ use Hifz\Models\Backup;
 use Hifz\Notifications\Notifier;
 use Hifz\Support\ArtifactNamer;
 use Hifz\Support\Encrypter;
+use Hifz\Support\FileManifest;
 use Hifz\Support\PathResolver;
 use Hifz\Support\Retention;
 use Illuminate\Contracts\Config\Repository;
@@ -79,11 +80,19 @@ final class BackupRunner
             $backup->forceFill(['status' => BackupStatus::Processing->value])->save();
 
             $plainName = $encrypted ? substr($artifact['file'], 0, -4) : $artifact['file'];
-            $localArtifact = $this->buildArtifact($backup, $type, $workDirectory, $plainName, $encrypted);
+            $built = $this->buildArtifact($backup, $type, $workDirectory, $plainName, $encrypted);
+            $localArtifact = $built['path'];
 
             [$destinationName, $location, $locations] = $this->store($backup, $localArtifact, $artifact['file']);
 
             $size = filesize($localArtifact);
+
+            if ($built['manifest'] !== null) {
+                $backup->forceFill([
+                    'manifest' => $built['manifest'],
+                    'base_backup_id' => $built['base_id'],
+                ]);
+            }
 
             $backup->forceFill([
                 'status' => BackupStatus::Completed->value,
@@ -150,7 +159,9 @@ final class BackupRunner
     }
 
     /**
-     * Build the file that will be stored and return its local path.
+     * Build the file that will be stored.
+     *
+     * @return array{path:string, manifest:array<string, array{size:int, mtime:int, sha256:string}>|null, base_id:int|null}
      */
     private function buildArtifact(
         Backup $backup,
@@ -158,7 +169,7 @@ final class BackupRunner
         string $workDirectory,
         string $plainName,
         bool $encrypted,
-    ): string {
+    ): array {
         $plainPath = $workDirectory.'/'.$plainName;
         $sources = [];
 
@@ -173,8 +184,11 @@ final class BackupRunner
             $sources[] = $dumpPath;
         }
 
+        $incremental = null;
+
         if ($type->includesFiles()) {
-            $sources = array_merge($sources, $this->filePaths());
+            $incremental = $this->incrementalSources($backup, $workDirectory);
+            $sources = array_merge($sources, $incremental['sources']);
         }
 
         $compressed = (bool) $this->config->get('hifz.archive.compression', true);
@@ -204,7 +218,11 @@ final class BackupRunner
         }
 
         if (! $encrypted) {
-            return $plainPath;
+            return [
+                'path' => $plainPath,
+                'manifest' => $incremental['manifest'] ?? null,
+                'base_id' => $incremental['base_id'] ?? null,
+            ];
         }
 
         $encryptedPath = $plainPath.'.enc';
@@ -215,7 +233,11 @@ final class BackupRunner
 
         $this->log($backup, 'encryption', 'info', 'Archive encrypted with AES-256-GCM.');
 
-        return $encryptedPath;
+        return [
+            'path' => $encryptedPath,
+            'manifest' => $incremental['manifest'] ?? null,
+            'base_id' => $incremental['base_id'] ?? null,
+        ];
     }
 
     /**
@@ -265,6 +287,88 @@ final class BackupRunner
         }
 
         return [$primaryName, $primaryLocation, $locations];
+    }
+
+    /**
+     * Work out which files this backup has to carry.
+     *
+     * With incremental backups off, that is every configured path. With them
+     * on, it is only the files whose hash changed since the newest completed
+     * backup that recorded a manifest, plus a small JSON note of what changed
+     * and what disappeared, and a pointer to the backup this one builds on.
+     *
+     * @return array{sources:list<string>, manifest:array<string, array{size:int, mtime:int, sha256:string}>, base_id:int|null}
+     */
+    private function incrementalSources(Backup $backup, string $workDirectory): array
+    {
+        $paths = $this->filePaths();
+        $exclude = $this->exclude();
+        $manifest = FileManifest::build($paths, $exclude);
+
+        if (! (bool) $this->config->get('hifz.incremental.enabled', false)) {
+            return ['sources' => $paths, 'manifest' => $manifest, 'base_id' => null];
+        }
+
+        $previous = Backup::query()
+            ->where('status', BackupStatus::Completed->value)
+            ->whereNotNull('manifest')
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $previous instanceof Backup || ! is_array($previous->manifest)) {
+            $this->log($backup, 'incremental', 'info', 'No earlier manifest: this run is a full one.');
+
+            return ['sources' => $paths, 'manifest' => $manifest, 'base_id' => null];
+        }
+
+        /** @var array<string, array{size:int, mtime:int, sha256:string}> $previousManifest */
+        $previousManifest = $previous->manifest;
+        $diff = FileManifest::diff($previousManifest, $manifest);
+
+        $sources = [];
+
+        foreach ($diff['changed'] as $relative) {
+            $absolute = $this->absoluteFromManifestKey($relative);
+
+            if ($absolute !== null && is_file($absolute)) {
+                $sources[] = $absolute;
+            }
+        }
+
+        $note = $workDirectory.'/hifz-incremental.json';
+        file_put_contents($note, (string) json_encode([
+            'base_backup_id' => (int) $previous->getKey(),
+            'changed' => $diff['changed'],
+            'deleted' => $diff['deleted'],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        $sources[] = $note;
+
+        $this->log($backup, 'incremental', 'info', sprintf(
+            'Incremental against backup %d: %d changed, %d deleted.',
+            (int) $previous->getKey(),
+            count($diff['changed']),
+            count($diff['deleted']),
+        ));
+
+        return ['sources' => $sources, 'manifest' => $manifest, 'base_id' => (int) $previous->getKey()];
+    }
+
+    private function absoluteFromManifestKey(string $relative): ?string
+    {
+        $relative = ltrim($relative, '/');
+
+        foreach ($this->filePaths() as $path) {
+            if (is_file($path) && basename($path) === $relative) {
+                return $path;
+            }
+
+            if (is_dir($path) && str_starts_with($relative, ltrim(str_replace('\\', '/', $path), '/'))) {
+                return '/'.$relative;
+            }
+        }
+
+        return null;
     }
 
     private function pruneIfNeeded(Backup $backup): void
