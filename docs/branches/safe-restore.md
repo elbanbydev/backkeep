@@ -105,6 +105,17 @@ php artisan hifz:protected delete <name>   # the only way a copy is deleted
 Nothing deletes a protected copy automatically. A kept copy can be rolled back
 to later through the same recovery path.
 
+## Tables created after the backup
+
+By default a restore leaves tables that are not in the backup alone, and so
+does a rollback to a protected copy. Set `hifz.restore.drop_unknown_tables`
+(`HIFZ_RESTORE_DROP_UNKNOWN_TABLES=true`) and they are dropped after the
+restore, so the database ends up exactly as it was. `--dry-run` lists them.
+The protected copy is taken first. Hifz's own tables, `migrations`, and the
+tables in `database.exclude_tables` are never dropped. MySQL and MariaDB only
+(a SQLite restore replaces the whole file anyway). Files are not affected:
+files created after the backup stay.
+
 ## What it does not do
 
 - No atomic restore. Nothing makes a restore one step; the copy and the marker

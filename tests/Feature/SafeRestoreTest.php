@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Hifz\Database\UnknownTables;
 use Hifz\Destinations\DestinationResolver;
 use Hifz\Exceptions\RestoreFailedException;
 use Hifz\Facades\Hifz;
@@ -229,4 +230,33 @@ it('leaves sessions and cache out of database dumps by default', function (): vo
     $defaults = require __DIR__.'/../../config/hifz.php';
 
     expect($defaults['database']['exclude_tables'])->toEqualCanonicalizing(['sessions', 'cache', 'cache_locks']);
+});
+
+it('does not drop tables by default, and never on a driver that replaces the whole file', function (): void {
+    $defaults = require __DIR__.'/../../config/hifz.php';
+
+    expect($defaults['restore']['drop_unknown_tables'])->toBeFalse();
+
+    Schema::create('kept', function ($table): void {
+        $table->id();
+    });
+
+    $dump = tempnam(sys_get_temp_dir(), 'hifz-dump-');
+    file_put_contents($dump, "CREATE TABLE `other` (`id` int);\n");
+
+    // SQLite restores swap the file, so there is nothing to drop afterwards.
+    expect(UnknownTables::find(DB::connection(), $dump, []))->toBe([]);
+
+    config()->set('hifz.restore.drop_unknown_tables', true);
+    $backup = Hifz::run('database');
+    Schema::create('made_later', function ($table): void {
+        $table->id();
+    });
+
+    Hifz::restore($backup->getKey(), 'database', true);
+    DB::purge('testing');
+
+    // SQLite: the file swap already removed it. The MySQL path is covered by the demo run.
+    expect(Schema::hasTable('made_later'))->toBeFalse();
+    @unlink($dump);
 });

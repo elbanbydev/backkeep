@@ -291,6 +291,16 @@ return [
         'safety_backup' => (bool) env('HIFZ_RESTORE_SAFETY_BACKUP', true),
 
         /*
+         | Off: a restore puts back the tables the backup holds and leaves any
+         | table created since alone. On: tables that are not in the backup are
+         | dropped, so the database ends up exactly as it was (and a rollback
+         | to a protected copy is exact). The protected copy is taken first, so
+         | it can be undone. MySQL and MariaDB only; Hifz's own tables, sessions
+         | and cache are never dropped. Files are not affected.
+         */
+        'drop_unknown_tables' => (bool) env('HIFZ_RESTORE_DROP_UNKNOWN_TABLES', false),
+
+        /*
          | Where the in-progress marker lives, so hifz:recover can find it
          | after a restore that never finished.
          */

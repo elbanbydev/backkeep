@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 - 2026-12-04
+
+- `hifz.restore.drop_unknown_tables` (off by default, MySQL/MariaDB): a restore or rollback can also drop tables created after the backup, so the database ends up exactly as it was. `--dry-run` lists them.
 
 - Database dumps leave out `sessions`, `cache` and `cache_locks` by default (MySQL/MariaDB), so a restore no longer signs everyone out. Existing published configs keep their own `exclude_tables`.
 

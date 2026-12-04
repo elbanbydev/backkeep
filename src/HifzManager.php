@@ -10,6 +10,7 @@ use Hifz\Data\BackupStats;
 use Hifz\Data\RestoreResult;
 use Hifz\Data\SystemCheck;
 use Hifz\Database\DumperFactory;
+use Hifz\Database\UnknownTables;
 use Hifz\Destinations\DestinationResolver;
 use Hifz\Enums\BackupStatus;
 use Hifz\Enums\BackupType;
@@ -342,6 +343,13 @@ final class HifzManager
 
             $statements = $this->keepingOwnHistory(fn (): int => $this->dumpers->make()->restore($sqlPath));
             $steps[] = sprintf('Database restored: %d statements.', $statements);
+
+            $unknown = $this->unknownTables($sqlPath);
+
+            if ($unknown !== []) {
+                UnknownTables::drop(Backup::query()->getModel()->getConnection(), $unknown);
+                $steps[] = sprintf('Dropped %d table(s) that were not in the backup: %s.', count($unknown), implode(', ', $unknown));
+            }
         }
 
         if ($restoreType->includesFiles()) {
@@ -433,6 +441,12 @@ final class HifzManager
                 $sql = (string) file_get_contents($sqlPath);
                 $statements = count(StatementSplitter::split($sql));
                 $steps[] = sprintf('Would run %d SQL statements.', $statements);
+
+                $unknown = $this->unknownTables($sqlPath);
+
+                if ($unknown !== []) {
+                    $steps[] = sprintf('Would drop %d table(s) that are not in the backup: %s.', count($unknown), implode(', ', $unknown));
+                }
             } elseif ($restoreType->includesDatabase()) {
                 $steps[] = 'This backup has no database dump in it.';
             }
@@ -588,6 +602,12 @@ final class HifzManager
         try {
             return $restore();
         } finally {
+            // A SQLite restore swaps the file under the open connection, which
+            // still holds the old file's pages and schema. Start from the new one.
+            if ($connection->getDriverName() === 'sqlite') {
+                $connection->reconnect();
+            }
+
             // With the database cache store the lock is a row in the very
             // database that was just replaced. The dump holds whatever the lock
             // looked like when it was taken (usually another process holding
@@ -623,6 +643,30 @@ final class HifzManager
                 }
             }
         }
+    }
+
+    /**
+     * Tables a restore would drop because the backup does not have them. Empty
+     * unless hifz.restore.drop_unknown_tables is on. Hifz's own tables and the
+     * excluded ones (sessions, cache) are never dropped.
+     *
+     * @return list<string>
+     */
+    private function unknownTables(string $sqlPath): array
+    {
+        if (! (bool) $this->config->get('hifz.restore.drop_unknown_tables', false)) {
+            return [];
+        }
+
+        $excluded = $this->config->get('hifz.database.exclude_tables', []);
+        $keep = [
+            Backup::query()->getModel()->getTable(),
+            BackupLog::query()->getModel()->getTable(),
+            'migrations',
+            ...(is_array($excluded) ? array_values(array_filter($excluded, 'is_string')) : []),
+        ];
+
+        return UnknownTables::find(Backup::query()->getModel()->getConnection(), $sqlPath, $keep);
     }
 
     private function type(BackupType|string $type): BackupType
