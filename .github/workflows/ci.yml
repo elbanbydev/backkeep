@@ -67,6 +67,13 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
 
+      # Laravel 11 is past its security support and Composer refuses to install
+      # an affected release. It is still tested for compatibility, so a package
+      # on Laravel 11 knows whether Hifz works there at all.
+      - name: Allow an end-of-life framework to resolve
+        if: matrix.laravel == '11'
+        run: composer config audit.block-insecure false
+
       - name: Pin the framework version
         run: composer require --dev "orchestra/testbench:${{ matrix.testbench }}" --no-update --no-interaction
 
