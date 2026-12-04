@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use Hifz\Database\UnknownTables;
 use Hifz\Destinations\DestinationResolver;
+use Hifz\Exceptions\HifzException;
 use Hifz\Exceptions\RestoreFailedException;
 use Hifz\Facades\Hifz;
 use Hifz\Models\Backup;
+use Hifz\Support\OperationLock;
 use Hifz\Support\ProtectedCopy;
 use Hifz\Support\RestoreState;
 use Illuminate\Support\Facades\Artisan;
@@ -261,4 +263,15 @@ it('does not drop tables by default, and never on a driver that replaces the who
     // SQLite: the file swap already removed it. The MySQL path is covered by the demo run.
     expect(Schema::hasTable('made_later'))->toBeFalse();
     @unlink($dump);
+});
+
+it('drops the lock a dead process left behind, and only when asked', function (): void {
+    $lock = app(OperationLock::class);
+    $lock->acquire(600);
+
+    expect(fn () => Hifz::run('database'))->toThrow(HifzException::class);
+
+    $this->artisan('hifz:unlock')->assertSuccessful();
+
+    expect(Hifz::run('database')->isCompleted())->toBeTrue();
 });

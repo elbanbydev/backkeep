@@ -17,6 +17,7 @@ use Hifz\Console\RestoreCommand;
 use Hifz\Console\RunCommand;
 use Hifz\Console\StatsCommand;
 use Hifz\Console\TestCommand;
+use Hifz\Console\UnlockCommand;
 use Hifz\Console\VerifyCommand;
 use Hifz\Contracts\Archiver;
 use Hifz\Support\PathResolver;
@@ -79,6 +80,7 @@ final class HifzServiceProvider extends ServiceProvider
                 VerifyCommand::class,
                 RecoverCommand::class,
                 ProtectedCommand::class,
+                UnlockCommand::class,
             ]);
         }
 
