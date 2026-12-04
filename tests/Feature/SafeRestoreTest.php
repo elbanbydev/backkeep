@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Hifz\Destinations\DestinationResolver;
 use Hifz\Exceptions\RestoreFailedException;
 use Hifz\Facades\Hifz;
+use Hifz\Models\Backup;
 use Hifz\Support\ProtectedCopy;
 use Hifz\Support\RestoreState;
 use Illuminate\Support\Facades\Artisan;
@@ -163,4 +164,27 @@ it('deletes a protected copy only when asked, and never through retention', func
 
     expect(is_file($copy['path']))->toBeFalse()
         ->and(app(ProtectedCopy::class)->all())->toBe([]);
+});
+
+it('keeps the backup list intact when a database restore runs', function (): void {
+    Schema::create('notes', function ($table): void {
+        $table->id();
+        $table->string('body');
+    });
+
+    DB::table('notes')->insert(['body' => 'one']);
+    $first = Hifz::run('database');
+    DB::table('notes')->insert(['body' => 'two']);
+    $second = Hifz::run('database');
+
+    Hifz::restore($first->getKey(), 'database', true);
+    DB::purge('testing');
+
+    expect(DB::table('notes')->count())->toBe(1)
+        ->and(Backup::query()->count())->toBe(2)
+        ->and(Backup::query()->findOrFail($first->getKey())->isCompleted())->toBeTrue()
+        ->and(Backup::query()->findOrFail($second->getKey())->isCompleted())->toBeTrue();
+
+    // The backup that was restored can be restored again.
+    Hifz::restore($first->getKey(), 'database', true);
 });

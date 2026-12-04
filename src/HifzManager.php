@@ -21,6 +21,7 @@ use Hifz\Exceptions\HifzException;
 use Hifz\Exceptions\RestoreFailedException;
 use Hifz\Jobs\RunBackupJob;
 use Hifz\Models\Backup;
+use Hifz\Models\BackupLog;
 use Hifz\Support\Checksum;
 use Hifz\Support\Encrypter;
 use Hifz\Support\FileTree;
@@ -339,7 +340,7 @@ final class HifzManager
                 throw new RestoreFailedException('This backup has no database dump in it.');
             }
 
-            $statements = $this->dumpers->make()->restore($sqlPath);
+            $statements = $this->keepingOwnHistory(fn (): int => $this->dumpers->make()->restore($sqlPath));
             $steps[] = sprintf('Database restored: %d statements.', $statements);
         }
 
@@ -558,6 +559,63 @@ final class HifzManager
         ];
 
         return new SystemCheck($items);
+    }
+
+    /**
+     * A database restore puts the whole database back to how it was when the
+     * backup ran, and that includes Hifz's own tables. Without this, restoring
+     * backup 1 would erase backups 2 and 3 from the list and leave 1 itself
+     * stuck as "processing". The rows are read first and written back after,
+     * so the history survives whatever the dump contained.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $restore
+     * @return T
+     */
+    private function keepingOwnHistory(callable $restore): mixed
+    {
+        $tables = [Backup::query()->getModel()->getTable(), BackupLog::query()->getModel()->getTable()];
+        $connection = Backup::query()->getModel()->getConnection();
+        $saved = [];
+
+        foreach ($tables as $table) {
+            $saved[$table] = $connection->getSchemaBuilder()->hasTable($table)
+                ? array_map(static fn (object $row): array => (array) $row, $connection->table($table)->get()->all())
+                : [];
+        }
+
+        try {
+            return $restore();
+        } finally {
+            $schema = $connection->getSchemaBuilder();
+
+            if (! $schema->hasTable($tables[0]) || ! $schema->hasTable($tables[1])) {
+                Artisan::call('migrate', ['--force' => true]);
+            }
+
+            // Logs reference backups, so they go first and come back last.
+            foreach (array_reverse($tables) as $table) {
+                if ($schema->hasTable($table)) {
+                    $connection->table($table)->delete();
+                }
+            }
+
+            foreach ($tables as $table) {
+                if (! $schema->hasTable($table)) {
+                    continue;
+                }
+
+                $columns = array_flip($schema->getColumnListing($table));
+
+                foreach (array_chunk($saved[$table], 200) as $chunk) {
+                    $connection->table($table)->insert(array_map(
+                        static fn (array $row): array => array_intersect_key($row, $columns),
+                        $chunk,
+                    ));
+                }
+            }
+        }
     }
 
     private function type(BackupType|string $type): BackupType
