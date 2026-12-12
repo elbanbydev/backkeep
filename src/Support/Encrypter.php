@@ -38,6 +38,12 @@ final class Encrypter
         $this->key = hash('sha256', 'backkeep-encryption:'.$key, true);
     }
 
+    /**
+     * How many empty reads in a row before a source is called dead. A local
+     * file never returns one before its end; a wrapper or a network mount can.
+     */
+    private const EMPTY_READ_LIMIT = 1000;
+
     public function isEncrypted(string $path): bool
     {
         if (! is_file($path)) {
@@ -74,6 +80,7 @@ final class Encrypter
         fwrite($out, self::MAGIC.$base);
 
         $index = 0;
+        $stalls = 0;
 
         try {
             while (! feof($in)) {
@@ -84,8 +91,20 @@ final class Encrypter
                 }
 
                 if ($chunk === '') {
-                    break;
+                    // An empty read before end-of-file is not the end of the
+                    // source: a network mount or a wrapper can answer like this
+                    // with more data still coming. Stopping here would encrypt a
+                    // truncated backup, and nothing after it could tell - the
+                    // frames are all valid and the archive simply ends early.
+                    if (++$stalls > self::EMPTY_READ_LIMIT) {
+                        throw new BackkeepException(sprintf('Reading [%s] stopped before the end of the file; the backup would have been incomplete.', $source));
+                    }
+                    usleep(1_000);
+
+                    continue;
                 }
+
+                $stalls = 0;
 
                 $nonce = $base.pack('N', $index);
                 $tag = '';

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **An empty read in the middle of a source was treated as the end of the file.** `Encrypter::encrypt()` stopped at the first empty `fread()`, which a wrapper or a network mount can return while more data is still coming. The result was a valid-looking encrypted backup that simply ended early: every frame decrypts, nothing reports an error, and the missing tail is only discovered when someone restores it. The loop now retries an empty read and refuses to finish an archive whose source stopped producing data.
+
+`tests/Unit/EncrypterTest.php` covers it with a source that hands back part of the file, an empty read, then the rest: the old code produced a truncated archive and the new one round-trips byte for byte.
+
 ## 0.6.0 - 2026-12-04
 
 **Hifz is now Backkeep.** Nothing else changed: same behaviour, same options.
